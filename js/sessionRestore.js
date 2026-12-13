@@ -84,11 +84,10 @@ const sessionRestore = {
       if (!savedStringData) {
         tasks.setSelected(tasks.add()) // create a new task
 
-        var newTab = tasks.getSelected().tabs.add({
-            url: 'https://minbrowser.github.io/min/tour'
-        })
+        // Synapse Labs Browser: a new tab with the search bar open (no Min tour).
+        var newTab = tasks.getSelected().tabs.add()
         browserUI.addTab(newTab, {
-         enterEditMode: false
+          enterEditMode: true
         })
         return
       }
@@ -182,7 +181,7 @@ const sessionRestore = {
       // create a new tab with an explanation of what happened
       var newTask = tasks.add()
       var newSessionErrorTab = tasks.get(newTask).tabs.add({
-        url: 'min://app/pages/sessionRestoreError/index.html?backupLoc=' + encodeURIComponent(backupSavePath)
+        url: 'synapse://app/pages/sessionRestoreError/index.html?backupLoc=' + encodeURIComponent(backupSavePath)
       })
 
       browserUI.switchToTask(newTask)

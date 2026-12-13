@@ -12,6 +12,9 @@ const modules = [
   'main/registryConfig.js',
   'js/util/settings/settingsMain.js',
   'main/main.js',
+  // Synapse Labs Browser network (Tailscale): right after main.js (which sets the profile folder),
+  // before any window or session is made.
+  'main/synapseTunnel.js',
   'main/minInternalProtocol.js',
   'main/filtering.js',
   'main/viewManager.js',
@@ -22,7 +25,7 @@ const modules = [
   'main/remoteMenu.js',
   'main/remoteActions.js',
   'main/keychainService.js',
-  'js/util/proxy.js',
+  // js/util/proxy.js is replaced by main/synapseTunnel.js (the network is set in the Network window).
   'main/themeMain.js'
 ]
 

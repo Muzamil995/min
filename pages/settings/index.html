@@ -68,7 +68,7 @@
           </div>
           <a
             id="customize-filters-link"
-            href="https://github.com/minbrowser/min/wiki/Content-blocking-settings"
+            hidden
             data-string="settingsCustomizeFiltersLink"
           ></a>
         </div>
@@ -210,14 +210,15 @@
 			<label for="checkbox-enable-autoplay" data-string="settingsAutoplayToggle"></label>
 		</div>
 
-      <div class="setting-section">
+      <!-- Synapse Labs Browser: no update check or usage statistics, so these are hidden. -->
+      <div class="setting-section" hidden>
         <input type="checkbox" id="checkbox-update-notifications" />
         <label
           for="checkbox-update-notifications"
           data-string="settingsUpdateNotificationsToggle"
         ></label>
       </div>
-      <div class="setting-section">
+      <div class="setting-section" hidden>
         <input type="checkbox" id="checkbox-usage-statistics" />
         <label
           for="checkbox-usage-statistics"
@@ -227,7 +228,8 @@
       </div>
     </div>
 
-    <div class="settings-container" id="search-engine-settings-container">
+    <!-- Synapse Labs Browser: searches always use Google, so there is nothing to choose. -->
+    <div class="settings-container" id="search-engine-settings-container" hidden>
       <h3 data-string="settingsSearchEngineHeading"></h3>
 
       <div class="setting-section">
@@ -267,7 +269,8 @@
       </div>
     </div>
 
-    <div class="settings-container" id="proxy-settings-container">
+    <!-- Synapse Labs Browser: the network is set in the Network window (admin only), not here. -->
+    <div class="settings-container" id="proxy-settings-container" hidden>
       <h3 data-string="settingsProxyHeading"></h3>
 
       <div class="setting-section" id="proxy-type-container">

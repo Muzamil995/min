@@ -107,20 +107,20 @@
     "crashErrorSubtitle": "Sivun näyttämisessä on tapahtunut virhe.",
     "errorPagePrimaryAction": "Yritä uudelleen",
     "serverNotFoundTitle": "Palvelinta ei löydy",
-    "serverNotFoundSubtitle": "Min ei löytänyt tätä sivua.",
+    "serverNotFoundSubtitle": "Synapse Labs Browser ei löytänyt tätä sivua.",
     "archiveSearchAction": "Etsi sivustolta archive.org",
     "sslErrorTitle": "Sivusto ei ole saatavilla",
-    "sslErrorMessage": "Min ei voinut luoda suojattua yhteyttä sivustoon.",
+    "sslErrorMessage": "Synapse Labs Browser ei voinut luoda suojattua yhteyttä sivustoon.",
     "dnsErrorTitle": "Sivustoa ei löydy",
     "dnsErrorMessage": "DNS-virhe.",
     "offlineErrorTitle": "Verkkoyhteyttä ei löydy",
     "offlineErrorMessage": "Yhdistä verkkoon ja yritä uudelleen.",
-    "genericConnectionFail": "Min ei voinut yhdistää sivustoon.",
-    "sslTimeErrorMessage": "Min ei voinut luoda suojattua yhteyttä sivustoon. Varmista, että tietokoneesi kello on oikeassa ajassa.",
+    "genericConnectionFail": "Synapse Labs Browser ei voinut yhdistää sivustoon.",
+    "sslTimeErrorMessage": "Synapse Labs Browser ei voinut luoda suojattua yhteyttä sivustoon. Varmista, että tietokoneesi kello on oikeassa ajassa.",
     "addressInvalidTitle": "Osoite on virheellinen.",
     "genericError": "Tapahtui virhe",
     /* multiple instances alert */
-    "multipleInstancesErrorMessage": "Virhe. Sulje muut käynnissä olevat ikkunat ja käynnistä Min uudelleen.",
+    "multipleInstancesErrorMessage": "Virhe. Sulje muut käynnissä olevat ikkunat ja käynnistä Synapse Labs Browser uudelleen.",
     /* pages/sessionRestoreError/index.html */
     "sessionRestoreErrorTitle": "Tapahtui virhe",
     "sessionRestoreErrorExplanation": "Tallennettuja välilehtiä ei saatu palautettua.",
@@ -139,7 +139,7 @@
     "settingsBlockScriptsToggle": "Estä komentosarjat",
     "settingsBlockImagesToggle": "Estä kuvat",
     "settingsBlockedRequestCount": {
-      "unsafeHTML": "Tähän mennessä Min on estänyt <strong></strong> mainosta ja seurainta."
+      "unsafeHTML": "Tähän mennessä Synapse Labs Browser on estänyt <strong></strong> mainosta ja seurainta."
     },
     "settingsCustomBangs": null, // Missing translation
     "settingsCustomBangsAdd": null, // Missing translation
@@ -170,7 +170,7 @@
     "settingsUsageStatisticsToggle": {
       "unsafeHTML": "Lähetä käyttötilastoja (<a href=\"https://github.com/minbrowser/min/blob/master/docs/statistics.md\">Lisätiedot</a>)"
     },
-    "settingsStartupOptions": "Kun Min käynnistyy: ",
+    "settingsStartupOptions": "Kun Synapse Labs Browser käynnistyy: ",
     "settingsStartupCreateTask": "Avaa uudelleen edelliset välilehdet",
     "settingsStartupNewTaskandBackground": "Siirrä edelliset välilehdet tehtävään taustalle",
     "settingsStartupNewTaskOnly": "Avaa tyhjä tehtävä",
@@ -279,7 +279,7 @@
     "passwordManagerSetupDragBox": "Vedä työkalu tähän",
     "passwordManagerSetupInstalling": "Asennetaan...",
     "passwordManagerBitwardenSignIn": "Yhdistääksesi Bitwarden-tilisi, mene osoitteeseen vault.bitwarden.com/#/settings/account, vieritä alas asti ja valitse \"View API Key\". Liitä sitten arvot alla oleviin kenttiin.",
-    "passwordManagerSetupSignIn": "Kirjaudu salasananhallintaohjelmaasi automaattisen täytön käyttämiseksi. Tietojasi ei tallenneta Min-selaimen sisälle.",
+    "passwordManagerSetupSignIn": "Kirjaudu salasananhallintaohjelmaasi automaattisen täytön käyttämiseksi. Tietojasi ei tallenneta Synapse Labs Browser-selaimen sisälle.",
     "disableAutofill": "Sammuta automaattinen täyttö",
     "passwordManagerSetupUnlockError": "Salasanasäilön avaaminen epäonnistui: ",
     "passwordManagerSetupRetry": "Tarkista, että käytät oikeaa tiedostoa ja salasanaa. Voit yrittää uudelleen vetämällä työkalun tähän uudestaan.",

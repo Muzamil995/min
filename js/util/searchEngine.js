@@ -8,7 +8,8 @@ var currentSearchEngine = {
   searchURL: '%s'
 }
 
-var defaultSearchEngine = 'DuckDuckGo'
+// Synapse Labs Browser: every search goes to Google (the saved setting is not used).
+var defaultSearchEngine = 'Google'
 
 var searchEngines = {
   DuckDuckGo: {
@@ -20,6 +21,7 @@ var searchEngines = {
   Google: {
     name: 'Google',
     searchURL: 'https://www.google.com/search?q=%s',
+    suggestionsURL: 'https://www.google.com/complete/search?client=firefox&q=%s',
     queryParam: 'q'
   },
   Bing: {
@@ -89,6 +91,8 @@ for (const e in searchEngines) {
 }
 
 settings.listen('searchEngine', function (value) {
+  // Locked to Google: a search engine saved before (or set in settings) is ignored.
+  value = null
   if (value && value.name) {
     currentSearchEngine = searchEngines[value.name]
   } else if (value && value.url) {

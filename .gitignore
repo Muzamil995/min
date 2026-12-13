@@ -7,3 +7,6 @@ main.build.js
 .DS_Store
 package-lock.json
 yarn.lock
+
+# Tailscale programs (downloaded by scripts/fetchTailscale.js, not kept in git)
+/tailscale/

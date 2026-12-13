@@ -62,6 +62,8 @@ module.exports = function (platform, extraOptions) {
   }
 
   const options = {
+    appId: 'com.synapselabs.browser',
+    productName: 'Synapse Labs Browser',
     files: [
       '**/*',
       '!**/{.DS_Store,.git,.hg,.svn,CVS,RCS,SCCS,.gitignore,.gitattributes}',

@@ -94,7 +94,7 @@ function buildAppMenu (options = {}) {
     accelerator: 'CmdOrCtrl+,',
     click: function (item, window) {
       sendIPCToWindow(window, 'addTab', {
-        url: 'min://app/pages/settings/index.html'
+        url: 'synapse://app/pages/settings/index.html'
       })
     }
   }
@@ -420,27 +420,9 @@ function buildAppMenu (options = {}) {
       role: 'help',
       submenu: [
         {
-          label: l('appMenuKeyboardShortcuts'),
+          label: 'Network...',
           click: function () {
-            openTabInWindow('https://github.com/minbrowser/min/wiki#keyboard-shortcuts')
-          }
-        },
-        {
-          label: l('appMenuReportBug'),
-          click: function () {
-            openTabInWindow('https://github.com/minbrowser/min/issues/new')
-          }
-        },
-        {
-          label: l('appMenuTakeTour'),
-          click: function () {
-            openTabInWindow('https://minbrowser.github.io/min/tour/')
-          }
-        },
-        {
-          label: l('appMenuViewGithub'),
-          click: function () {
-            openTabInWindow('https://github.com/minbrowser/min')
+            global.synapseTunnel && global.synapseTunnel.showWindow()
           }
         },
         ...(process.platform !== 'darwin' ? [{ type: 'separator' }] : []),
@@ -448,7 +430,7 @@ function buildAppMenu (options = {}) {
           label: l('appMenuAbout').replace('%n', app.name),
           click: function (item, window) {
             var info = [
-              'Min v' + app.getVersion(),
+              'Synapse Labs Browser v' + app.getVersion(),
               'Chromium v' + process.versions.chrome
             ]
             electron.dialog.showMessageBox({

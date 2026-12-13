@@ -1,9 +1,9 @@
 {
-  "name": "min",
-  "productName": "Min",
-  "author": "PalmerAL",
+  "name": "synapse-labs-browser",
+  "productName": "Synapse Labs Browser",
+  "author": "Synapse Labs",
   "version": "1.35.8",
-  "description": "A fast, minimal browser that protects your privacy",
+  "description": "Synapse Labs Browser",
   "electronVersion": "45.3.2",
   "main": "main.build.js",
   "standard": {
@@ -73,7 +73,8 @@
     "buildBrowserStyles": "node ./scripts/buildBrowserStyles.js",
     "buildPreload": "node ./scripts/buildPreload.js",
     "build": "npm run buildMain && npm run buildBrowser && npm run buildBrowserStyles && npm run buildPreload",
-    "buildWindows": "npm run build && node ./scripts/buildWindows.js",
+    "fetchTailscale": "node ./scripts/fetchTailscale.js",
+    "buildWindows": "npm run build && node ./scripts/fetchTailscale.js && node ./scripts/buildWindows.js",
     "buildMacIntel": "npm run build && node ./scripts/buildMac.js --platform=x86",
     "buildMacArm": "npm run build && node ./scripts/buildMac.js --platform=arm64",
     "buildDebian": "npm run build && node ./scripts/buildDebian.js --platform=amd64",
@@ -87,6 +88,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/minbrowser/min.git"
+    "url": "https://github.com/Muzamil995/min.git"
   }
 }

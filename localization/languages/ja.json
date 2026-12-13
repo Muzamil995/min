@@ -107,20 +107,20 @@
     "crashErrorSubtitle": "ページの表示中に問題が発生しました。",
     "errorPagePrimaryAction": "再試行する",
     "serverNotFoundTitle": "サーバーが見つかりません",
-    "serverNotFoundSubtitle": "Minはこのウェブサイトを見つけることができませんでした。",
+    "serverNotFoundSubtitle": "Synapse Labs Browserはこのウェブサイトを見つけることができませんでした。",
     "archiveSearchAction": "archive.orgで検索する",
     "sslErrorTitle": "このウェブサイトは利用できません",
-    "sslErrorMessage": "Minはこのウェブサイトとの安全な接続を行えませんでした。",
+    "sslErrorMessage": "Synapse Labs Browserはこのウェブサイトとの安全な接続を行えませんでした。",
     "dnsErrorTitle": "ウェブサイトが見つかりません",
     "dnsErrorMessage": "DNSエラーが発生しました。",
     "offlineErrorTitle": "オフラインです",
     "offlineErrorMessage": "インターネットに再接続してからもう一度お試しください。",
-    "genericConnectionFail": "Minはウェブサイトに接続できませんでした。",
-    "sslTimeErrorMessage": "Minはこのウェブサイトとの安全な接続を行えませんでした。お使いのコンピューターの時刻が正しく設定されているか確認してください。",
+    "genericConnectionFail": "Synapse Labs Browserはウェブサイトに接続できませんでした。",
+    "sslTimeErrorMessage": "Synapse Labs Browserはこのウェブサイトとの安全な接続を行えませんでした。お使いのコンピューターの時刻が正しく設定されているか確認してください。",
     "addressInvalidTitle": "このアドレスは無効です。",
     "genericError": "エラーが発生しました",
     /* multiple instances alert */
-    "multipleInstancesErrorMessage": "エラーが発生しました。 他の開いているインスタンスを閉じてMinを再起動してください。",
+    "multipleInstancesErrorMessage": "エラーが発生しました。 他の開いているインスタンスを閉じてSynapse Labs Browserを再起動してください。",
     /* pages/sessionRestoreError/index.html */
     "sessionRestoreErrorTitle": "エラーが発生しました",
     "sessionRestoreErrorExplanation": "保存したタブを正しく復元できませんでした。",
@@ -139,7 +139,7 @@
     "settingsBlockScriptsToggle": "スクリプトをブロック",
     "settingsBlockImagesToggle": "画像をブロック",
     "settingsBlockedRequestCount": {
-      "unsafeHTML": "これまでのところ、Minは<strong></strong>の広告とトラッカーをブロックしています。"
+      "unsafeHTML": "これまでのところ、Synapse Labs Browserは<strong></strong>の広告とトラッカーをブロックしています。"
     },
     "settingsCustomBangs": null, // Missing translation
     "settingsCustomBangsAdd": null, // Missing translation
@@ -260,7 +260,7 @@
     "downloadStateCompleted": "完了しました",
     "downloadStateFailed": "フェイル",
     /* Update Notifications */
-    "updateNotificationTitle": "Minの新しいバージョンが利用可能です。",
+    "updateNotificationTitle": "Synapse Labs Browserの新しいバージョンが利用可能です。",
     /* Password settings */
     "settingsPasswordAutoFillHeadline": "パスワードの自動入力",
     "settingsSelectPasswordManager": "サポートされているパスワードマネージャのいずれかを選択します。",
@@ -279,7 +279,7 @@
     "passwordManagerSetupDragBox": "ここにツールをドラッグ",
     "passwordManagerSetupInstalling": "インストールしています...",
     "passwordManagerBitwardenSignIn": "Bitwardenアカウントに接続するには、vault.bitwarden.com/#/settings/accountにアクセスし、一番下までスクロールして、「APIキーを表示」を選択します。 次に、値を下のフィールドに貼り付けます。",
-    "passwordManagerSetupSignIn": "パスワードマネージャーにログインして、自動入力の使用を開始します。 資格情報はMin内のどこにも保存されません。",
+    "passwordManagerSetupSignIn": "パスワードマネージャーにログインして、自動入力の使用を開始します。 資格情報はSynapse Labs Browser内のどこにも保存されません。",
     "disableAutofill": "自動入力を無効にする",
     "passwordManagerSetupUnlockError": "パスワードストアのロック解除に失敗しました： ",
     "passwordManagerSetupRetry": "正しいファイルを使用し、正しいパスワードを入力していることを確認してください。 ここにツールをもう一度ドラッグすると、再試行できます。",

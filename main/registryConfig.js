@@ -3,108 +3,108 @@ var regedit = require('regedit')
 var installPath = process.execPath
 
 var keysToCreate = [
-  'HKCU\\Software\\Classes\\Min',
-  'HKCU\\Software\\Classes\\Min\\Application',
-  'HKCU\\Software\\Classes\\Min\\DefaulIcon',
-  'HKCU\\Software\\Classes\\Min\\shell\\open\\command',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\Capabilities\\FileAssociations',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\Capabilities\\StartMenu',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\Capabilities\\URLAssociations',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\DefaultIcon',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\InstallInfo',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\shell\\open\\command'
+  'HKCU\\Software\\Classes\\SynapseLabsBrowser',
+  'HKCU\\Software\\Classes\\SynapseLabsBrowser\\Application',
+  'HKCU\\Software\\Classes\\SynapseLabsBrowser\\DefaulIcon',
+  'HKCU\\Software\\Classes\\SynapseLabsBrowser\\shell\\open\\command',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\Capabilities\\FileAssociations',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\Capabilities\\StartMenu',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\Capabilities\\URLAssociations',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\DefaultIcon',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\InstallInfo',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\shell\\open\\command'
 ]
 
 var registryConfig = {
   'HKCU\\Software\\RegisteredApplications': {
-    Min: {
-      value: 'Software\\Clients\\StartMenuInternet\\Min\\Capabilities',
+    SynapseLabsBrowser: {
+      value: 'Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\Capabilities',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Classes\\Min': {
+  'HKCU\\Software\\Classes\\SynapseLabsBrowser': {
     default: {
-      value: 'Min Browser Document',
+      value: 'Synapse Labs Browser Document',
       type: 'REG_DEFAULT'
     }
   },
-  'HKCU\\Software\\Classes\\Min\\Application': {
+  'HKCU\\Software\\Classes\\SynapseLabsBrowser\\Application': {
     ApplicationIcon: {
       value: installPath + ',0',
       type: 'REG_SZ'
     },
     ApplicationName: {
-      value: 'Min',
+      value: 'Synapse Labs Browser',
       type: 'REG_SZ'
     },
     AppUserModelId: {
-      value: 'Min',
+      value: 'Synapse Labs Browser',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Classes\\Min\\DefaulIcon': {
+  'HKCU\\Software\\Classes\\SynapseLabsBrowser\\DefaulIcon': {
     ApplicationIcon: {
       value: installPath + ',0',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Classes\\Min\\shell\\open\\command': {
+  'HKCU\\Software\\Classes\\SynapseLabsBrowser\\shell\\open\\command': {
     default: {
       value: '"' + installPath + '" "%1"',
       type: 'REG_DEFAULT'
     }
   },
   'HKCU\\Software\\Classes\\.htm\\OpenWithProgIds': {
-    Min: {
+    SynapseLabsBrowser: {
       value: 'Empty',
       type: 'REG_SZ'
     }
   },
   'HKCU\\Software\\Classes\\.html\\OpenWithProgIds': {
-    Min: {
+    SynapseLabsBrowser: {
       value: 'Empty',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\Capabilities\\FileAssociations': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\Capabilities\\FileAssociations': {
     '.htm': {
-      value: 'Min',
+      value: 'Synapse Labs Browser',
       type: 'REG_SZ'
     },
     '.html': {
-      value: 'Min',
+      value: 'Synapse Labs Browser',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\Capabilities\\StartMenu': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\Capabilities\\StartMenu': {
     StartMenuInternet: {
-      value: 'Min',
+      value: 'Synapse Labs Browser',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\Capabilities\\URLAssociations': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\Capabilities\\URLAssociations': {
     http: {
-      value: 'Min',
+      value: 'Synapse Labs Browser',
       type: 'REG_SZ'
     },
     https: {
-      value: 'Min',
+      value: 'Synapse Labs Browser',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\DefaultIcon': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\DefaultIcon': {
     default: {
       value: installPath + ',0',
       type: 'REG_DEFAULT'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\InstallInfo': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\InstallInfo': {
     IconsVisible: {
       value: 1,
       type: 'REG_DWORD'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Min\\shell\\open\\command': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\SynapseLabsBrowser\\shell\\open\\command': {
     default: {
       value: installPath,
       type: 'REG_DEFAULT'

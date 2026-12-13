@@ -4,7 +4,7 @@ const defaultCSP = "script-src 'self'; style-src 'self'; object-src 'none'; form
 
 protocol.registerSchemesAsPrivileged([
   {
-    scheme: 'min',
+    scheme: 'synapse',
     privileges: {
       standard: true,
       secure: true,
@@ -14,7 +14,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 function registerBundleProtocol (ses) {
-  ses.protocol.handle('min', async (req) => {
+  ses.protocol.handle('synapse', async (req) => {
     let { host, pathname } = new URL(req.url)
 
     if (pathname.charAt(0) === '/') {

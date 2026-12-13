@@ -23,11 +23,11 @@ async function afterPackageBuilt (packagePath) {
   }
 
   /* create zip files */
-  var output = fs.createWriteStream('dist/app/' + 'Min-v' + version + '-windows' + archSuffix + '.zip')
+  var output = fs.createWriteStream('dist/app/' + 'Synapse-Labs-Browser-v' + version + '-windows' + archSuffix + '.zip')
   var archive = archiver('zip', {
     zlib: { level: 9 }
   })
-  archive.directory(packagePath, 'Min-v' + version)
+  archive.directory(packagePath, 'Synapse-Labs-Browser-v' + version)
   archive.pipe(output)
   await archive.finalize()
 
@@ -36,10 +36,16 @@ async function afterPackageBuilt (packagePath) {
 
   const options = {
     src: packagePath,
-    dest: 'dist/app/min-installer' + archSuffix,
+    dest: 'dist/app/installer' + archSuffix,
+    name: 'synapse_labs_browser',
+    productName: packageFile.productName,
+    exe: packageFile.productName + '.exe',
+    authors: ['Synapse Labs'],
+    owners: ['Synapse Labs'],
+    description: packageFile.productName,
     icon: 'icons/icon256.ico',
+    setupIcon: 'icons/icon256.ico',
     animation: 'icons/windows-installer.gif',
-    licenseUrl: 'https://github.com/minbrowser/min/blob/master/LICENSE.txt',
     noMsi: true
   }
 
@@ -49,7 +55,7 @@ async function afterPackageBuilt (packagePath) {
 
   await installer(options)
     .then(function () {
-      fs.renameSync('./dist/app/min-installer' + archSuffix + '/min-' + version + '-setup.exe', './dist/app/min-' + version + archSuffix + '-setup.exe')
+      fs.renameSync('./dist/app/installer' + archSuffix + '/synapse_labs_browser-' + version + '-setup.exe', './dist/app/Synapse-Labs-Browser-' + version + archSuffix + '-Setup.exe')
     })
     .catch(err => {
       console.error(err, err.stack)
@@ -58,9 +64,11 @@ async function afterPackageBuilt (packagePath) {
 }
 
 // creating multiple packages simultaneously causes errors in electron-rebuild, so do one arch at a time instead
-createPackage('win32', { arch: Arch.x64 })
-  .then(afterPackageBuilt)
-  .then(function () {
+// Synapse Labs Browser: x64 only by default (the network needs Tailscale's programs for each
+// arch: node scripts/fetchTailscale.js <version> arm64, then build with --arm64).
+let build = createPackage('win32', { arch: Arch.x64 }).then(afterPackageBuilt)
+if (process.argv.includes('--arm64')) {
+  build = build.then(function () {
     return createPackage('win32', { arch: Arch.arm64 })
-  })
-  .then(afterPackageBuilt)
+  }).then(afterPackageBuilt)
+}

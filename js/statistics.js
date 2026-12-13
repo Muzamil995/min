@@ -20,6 +20,8 @@ const statistics = {
     }
   },
   upload: function () {
+    // Synapse Labs Browser: usage data is never sent to Min's servers.
+    return
     if (settings.get('collectUsageStats') === false) {
       return
     }
