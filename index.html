@@ -13,26 +13,25 @@
   <body>
     <div class="window-drag-area"></div>
 
-    <div class="windows-caption-buttons">
-      <div class="element caption-minimise">
-        <svg>
-          <line x1="1" y1="5.5" x2="11" y2="5.5" />
+    <div class="windows-caption-buttons" role="group" aria-label="Window controls">
+      <div class="element caption-minimise" title="Minimize">
+        <svg viewBox="0 0 12 12">
+          <line x1="2.5" y1="6" x2="9.5" y2="6" />
         </svg>
       </div>
-      <div class="element caption-maximize">
-        <svg>
-          <rect x="1.5" y="1.5" width="9" height="9" />
+      <div class="element caption-maximize" title="Maximize">
+        <svg viewBox="0 0 12 12">
+          <path class="glyph-fill" d="M3.2,3.2 H8 L3.2,8 Z M8.8,8.8 H4 L8.8,4 Z" />
         </svg>
       </div>
-      <div class="element caption-restore">
-        <svg>
-          <rect x="1.5" y="3.5" width="7" height="7" />
-          <polyline points="3.5,3.5 3.5,1.5 10.5,1.5 10.5,8.5 8.5,8.5" />
+      <div class="element caption-restore" title="Restore">
+        <svg viewBox="0 0 12 12">
+          <path class="glyph-fill" d="M5.6,5.6 H1.8 L5.6,1.8 Z M6.4,6.4 H10.2 L6.4,10.2 Z" />
         </svg>
       </div>
-      <div class="element caption-close">
-        <svg>
-          <path d="M1,1 l 10,10 M1,11 l 10,-10" />
+      <div class="element caption-close" title="Close">
+        <svg viewBox="0 0 12 12">
+          <path d="M3.2,3.2 L8.8,8.8 M3.2,8.8 L8.8,3.2" />
         </svg>
       </div>
     </div>
@@ -108,45 +107,60 @@
       </svg>
     </button>
 
+    <!-- Safari-style header: a toolbar (back / forward, the address field in the middle, actions on
+         the right) and, below it, a row of equal-width tabs. -->
     <div
       id="navbar"
       class="theme-background-color theme-text-color windowDragHandle"
       tabindex="-1"
     >
-    <div id="mac-window-drag-area"></div>
-      <button
-        id="menu-button"
-        class="navbar-action-button i carbon:overflow-menu-vertical"
-        data-label="openMenu"
-        tabindex="-1"
-      ></button>
-      <div id="toolbar-navigation-buttons" hidden>
-          <button
-          id="back-button"
-          class="navbar-action-button i carbon:chevron-left"
-          data-label="goBack"
+      <div id="navbar-toolbar">
+        <div id="mac-window-drag-area"></div>
+        <button
+          id="menu-button"
+          class="navbar-action-button i carbon:overflow-menu-vertical"
+          data-label="openMenu"
           tabindex="-1"
         ></button>
-        <button
-        id="forward-button"
-        class="navbar-action-button i carbon:chevron-right"
-        data-label="goForward"
-        tabindex="-1"
-      ></button>
+        <div id="toolbar-navigation-buttons" hidden>
+          <button
+            id="back-button"
+            class="navbar-action-button i carbon:chevron-left"
+            data-label="goBack"
+            tabindex="-1"
+          ></button>
+          <button
+            id="forward-button"
+            class="navbar-action-button i carbon:chevron-right"
+            data-label="goForward"
+            tabindex="-1"
+          ></button>
+        </div>
+        <div id="address-area">
+          <div id="address-field" tabindex="-1">
+            <i id="address-security-icon" class="i carbon:search" aria-hidden="true"></i>
+            <span id="address-text"></span>
+            <button
+              id="address-reload-button"
+              class="i carbon:renew"
+              tabindex="-1"
+            ></button>
+          </div>
+          <div id="tab-editor" hidden>
+            <input id="tab-editor-input" spellcheck="false" />
+          </div>
+        </div>
+        <div class="navbar-right-actions">
+          <button
+            id="add-tab-button"
+            class="navbar-action-button i carbon:add"
+            data-label="newTabAction"
+            tabindex="-1"
+          ></button>
+        </div>
       </div>
       <div id="tabs">
-        <div id="tab-editor" hidden>
-          <input id="tab-editor-input" spellcheck="false" />
-        </div>
         <div id="tabs-inner" role="tablist" class="has-thin-scrollbar"></div>
-      </div>
-      <div class="navbar-right-actions">
-        <button
-          id="add-tab-button"
-          class="navbar-action-button i carbon:add"
-          data-label="newTabAction"
-          tabindex="-1"
-        ></button>
       </div>
     </div>
 

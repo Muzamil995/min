@@ -41,6 +41,7 @@ const tabEditor = {
     tabEditor.input.scrollLeft = 0
 
     searchbar.show(tabEditor.input)
+    tabEditor.alignSearchbar()
 
     if (showSearchbar !== false) {
       if (editingValue) {
@@ -50,25 +51,22 @@ const tabEditor = {
       }
     }
 
-    /* animation */
-    if (tabs.count() > 1) {
-      requestAnimationFrame(function () {
-        var item = document.querySelector(`.tab-item[data-tab="${tabId}"]`)
-        var originCoordinates = item.getBoundingClientRect()
-
-        var finalCoordinates = document.querySelector('#tabs').getBoundingClientRect()
-
-        var translateX = Math.min(Math.round(originCoordinates.x - finalCoordinates.x) * 0.45, window.innerWidth)
-
-        tabEditor.container.style.opacity = 0
-        tabEditor.container.style.transform = `translateX(${translateX}px)`
-        requestAnimationFrame(function () {
-          tabEditor.container.style.transition = '0.135s all'
-          tabEditor.container.style.opacity = 1
-          tabEditor.container.style.transform = ''
-        })
-      })
+    /* animation: the editor opens in place of the address field (Safari-style header) */
+    tabEditor.container.style.opacity = 0
+    requestAnimationFrame(function () {
+      tabEditor.container.style.transition = '0.12s opacity'
+      tabEditor.container.style.opacity = 1
+    })
+  },
+  /* Safari-style header: the suggestions open right under the address field (centered on it) */
+  alignSearchbar: function () {
+    var searchbarElement = document.getElementById('searchbar')
+    var rect = tabEditor.container.getBoundingClientRect()
+    if (!searchbarElement || !rect.width) {
+      return
     }
+    searchbarElement.style.left = Math.round(rect.left + rect.width / 2) + 'px'
+    searchbarElement.style.width = Math.round(Math.min(window.innerWidth - 24, Math.max(rect.width + 20, 520))) + 'px'
   },
   hide: function () {
     tabEditor.container.hidden = true
@@ -131,6 +129,12 @@ const tabEditor = {
 
     document.getElementById('webviews').addEventListener('click', function () {
       tabEditor.hide()
+    })
+
+    window.addEventListener('resize', function () {
+      if (tabEditor.isShown) {
+        tabEditor.alignSearchbar()
+      }
     })
   }
 }

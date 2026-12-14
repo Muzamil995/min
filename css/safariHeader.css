@@ -1,0 +1,410 @@
+/* Safari-style header (Synapse Labs Browser).
+   Row 1, the toolbar: back / forward, the address field in the middle, actions on the right.
+   Row 2: equal-width tabs, the selected one raised.
+   Loaded after the other browser styles, so it overrides the single-row layout of tabBar.css. */
+
+body {
+  --navbar-toolbar-height: 44px;
+  --navbar-tabs-height: 32px;
+  --navbar-height: calc(var(--navbar-toolbar-height) + var(--navbar-tabs-height));
+  --safari-control-bg: rgba(0, 0, 0, 0.055);
+  --safari-control-hover: rgba(0, 0, 0, 0.085);
+  --safari-active-tab: #ffffff;
+  --safari-tab-hover: rgba(0, 0, 0, 0.045);
+  --safari-focus-ring: rgba(10, 132, 255, 0.55);
+  --safari-tab-row: rgba(0, 0, 0, 0.05);
+  --safari-tab-row-line: rgba(0, 0, 0, 0.06);
+}
+body.dark-theme {
+  --safari-control-bg: rgba(255, 255, 255, 0.1);
+  --safari-control-hover: rgba(255, 255, 255, 0.15);
+  --safari-active-tab: rgba(255, 255, 255, 0.16);
+  --safari-tab-hover: rgba(255, 255, 255, 0.07);
+  --safari-tab-row: rgba(0, 0, 0, 0.2);
+  --safari-tab-row-line: rgba(255, 255, 255, 0.06);
+}
+
+/* ---------- the header ---------- */
+
+#navbar {
+  flex-direction: column;
+  height: calc(var(--navbar-height) + var(--control-space-top));
+  padding-left: 0;
+  padding-right: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+#navbar-toolbar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--navbar-toolbar-height);
+  padding-left: calc(var(--control-space-left) + 4px);
+  padding-right: var(--control-space-right);
+  gap: 2px;
+}
+
+/* ---------- toolbar buttons ---------- */
+
+#navbar .navbar-action-button {
+  height: 30px;
+  min-width: 30px;
+  margin-top: 0;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 1.3em !important;
+}
+#navbar .navbar-action-button + .navbar-action-button {
+  padding-left: 6px;
+}
+#navbar .navbar-action-button:not(:disabled):hover {
+  background-color: var(--safari-control-hover);
+}
+
+/* back and forward always shown side by side, also while typing an address */
+#toolbar-navigation-buttons:not([hidden]),
+body.is-edit-mode #toolbar-navigation-buttons:not([hidden]) {
+  display: flex;
+  width: auto;
+  overflow: visible;
+}
+#toolbar-navigation-buttons.can-go-forward:hover {
+  width: auto;
+}
+#back-button,
+#forward-button {
+  width: 30px;
+}
+#forward-button {
+  margin-left: 0;
+}
+
+#menu-button {
+  width: 30px;
+}
+
+.navbar-right-actions {
+  display: flex;
+  align-items: center;
+  margin-right: 2.6em; /* room for the tasks button */
+}
+.navbar-right-actions #add-tab-button {
+  width: 30px;
+  font-size: 1.45em !important;
+}
+
+#switch-task-button {
+  top: calc(var(--control-space-top) + (var(--navbar-toolbar-height) - 30px) / 2);
+  height: 30px;
+  border-radius: 7px;
+}
+
+/* ---------- the address field ---------- */
+
+#address-area {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+#address-field,
+#address-area #tab-editor {
+  width: 100%;
+  max-width: 660px;
+  height: 32px;
+  border-radius: 9px;
+  box-sizing: border-box;
+  -webkit-app-region: no-drag;
+}
+
+#address-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 34px;
+  background: var(--safari-control-bg);
+  font-size: 13.5px;
+  cursor: text;
+  transition: background-color 0.12s;
+}
+#address-field:hover {
+  background: var(--safari-control-hover);
+}
+#address-security-icon {
+  flex: none;
+  font-size: 13px;
+  opacity: 0.6;
+}
+#address-field.is-insecure #address-security-icon {
+  color: #d92d20;
+  opacity: 0.9;
+}
+#address-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#address-field.is-new-tab #address-text {
+  opacity: 0.55;
+}
+#address-reload-button {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  opacity: 0.6;
+  color: inherit;
+}
+#address-reload-button:hover {
+  opacity: 1;
+  background-color: var(--safari-control-hover);
+}
+
+/* typing an address: the editor takes the field's place, white with a blue focus ring */
+body.is-edit-mode #address-field {
+  visibility: hidden;
+}
+#address-area #tab-editor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin: auto;
+  width: calc(100% - 24px);
+  padding: 0 6px 0 12px;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 0 0 3px var(--safari-focus-ring), 0 1px 2px rgba(0, 0, 0, 0.12);
+  transform: none;
+}
+body.dark-theme #address-area #tab-editor {
+  background: #2c2c2e;
+  color: #f5f5f7;
+}
+#address-area #tab-editor-input {
+  font-size: 13.5px;
+  text-align: left;
+}
+#address-area #tab-editor .tab-editor-button {
+  padding: 0.3em;
+  margin-top: 0;
+}
+
+/* ---------- the tab row ---------- */
+
+#navbar #tabs {
+  flex: none;
+  height: var(--navbar-tabs-height);
+  padding: 0 8px 3px;
+  box-sizing: border-box;
+  background: var(--safari-tab-row);
+  border-top: 1px solid var(--safari-tab-row-line);
+}
+#tabs #tabs-inner {
+  align-items: center;
+  padding-top: 2px;
+  gap: 2px;
+}
+
+#navbar .tab-item,
+#navbar .tab-item.active {
+  min-width: 110px;
+  height: 26px;
+  line-height: 26px;
+  border-radius: 7px;
+  padding-left: 6px;
+  padding-right: 6px;
+  gap: 4px;
+}
+#navbar .tab-item:not(.active):hover {
+  background-color: var(--safari-tab-hover);
+}
+#navbar .tab-item.active,
+#navbar .tab-item.active:not(:only-child) {
+  background: var(--safari-active-tab);
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+}
+body.dark-theme #navbar .tab-item.active,
+body.dark-theme #navbar .tab-item.active:not(:only-child) {
+  box-shadow: none;
+}
+
+/* thin separators between inactive tabs, like Safari */
+#navbar .tab-item:not(.active) + .tab-item:not(.active)::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.15;
+}
+
+/* centered title; the address is in the toolbar, so the tab does not show it on hover */
+#navbar .tab-item .title-container {
+  text-align: center;
+}
+#navbar .tab-item .title {
+  left: 0;
+  right: 0;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#navbar .tab-item .url-element {
+  display: none;
+}
+#navbar .tab-item.active.has-url:hover .title {
+  transform: none;
+  opacity: 1;
+}
+
+/* the tabs stay visible while an address is typed */
+.is-edit-mode .tab-item {
+  opacity: 1;
+}
+
+/* the line under the header */
+#navbar:before {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+/* ---------- what sits under the header ---------- */
+
+#webviews {
+  height: calc(100vh - var(--navbar-height) - var(--control-space-top));
+}
+
+#password-capture-bar {
+  top: calc(var(--navbar-height) + var(--control-space-top));
+}
+
+/* search suggestions open under the address field, like Safari's */
+#searchbar,
+body.windows #searchbar,
+body.linux #searchbar {
+  top: calc(var(--control-space-top) + var(--navbar-toolbar-height) - 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 680px);
+  padding: 0;
+  border-radius: 12px;
+  overflow-x: hidden;
+}
+body:not(.is-ntp) #searchbar:not(:empty),
+body.ntp-has-background #searchbar {
+  box-shadow: none;
+}
+body.is-edit-mode #searchbar {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- window buttons in the toolbar row ---------- */
+
+body.linux:not(.separate-titlebar) #linux-control-buttons {
+  top: calc((var(--navbar-toolbar-height) - 18px) / 2 + var(--control-space-top));
+}
+
+/* ---------- macOS-style traffic lights (Windows) ---------- */
+
+body.windows:not(.separate-titlebar) {
+  --control-space-left: 76px;
+  --control-space-right: 0.3em;
+}
+body.windows.fullscreen:not(.separate-titlebar) {
+  --control-space-left: 76px;
+}
+
+body.windows:not(.separate-titlebar) .windows-caption-buttons {
+  right: auto;
+  left: 14px;
+  top: calc(var(--control-space-top) + (var(--navbar-toolbar-height) - 12px) / 2);
+  gap: 8px;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+body.windows .windows-caption-buttons .element {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  line-height: normal;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 0.5px solid rgba(0, 0, 0, 0.18);
+  fill: transparent;
+  stroke: transparent;
+  transition: none;
+}
+body.windows .windows-caption-buttons .element[hidden] {
+  display: none;
+}
+
+/* Mac order: close, minimize, zoom */
+body.windows .windows-caption-buttons .caption-close { order: 1; background-color: #ff5f57; border-color: #e2463f; }
+body.windows .windows-caption-buttons .caption-minimise { order: 2; background-color: #febc2e; border-color: #e1a116; }
+body.windows .windows-caption-buttons .caption-maximize,
+body.windows .windows-caption-buttons .caption-restore { order: 3; background-color: #28c840; border-color: #14ae2c; }
+
+/* unfocused window: grey dots, like macOS */
+body.windows:not(.focused) .windows-caption-buttons:not(:hover) .element {
+  background-color: #d7d7d7;
+  border-color: #c3c3c3;
+}
+body.windows.dark-theme:not(.focused) .windows-caption-buttons:not(:hover) .element {
+  background-color: #5a5a5c;
+  border-color: #4a4a4c;
+}
+
+/* glyphs only appear while hovering the group */
+body.windows .windows-caption-buttons .element > svg {
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  stroke-width: 1.3px;
+  stroke-linecap: round;
+}
+body.windows .windows-caption-buttons:hover .element > svg {
+  opacity: 1;
+}
+body.windows .windows-caption-buttons .caption-close > svg { stroke: #7e0508; }
+body.windows .windows-caption-buttons .caption-minimise > svg { stroke: #985712; }
+body.windows .windows-caption-buttons .element .glyph-fill { fill: #0a6316; stroke: none; }
+body:not(.task-overlay-is-shown).dark-theme.windows .windows-caption-buttons .caption-close > svg { stroke: #7e0508; }
+body:not(.task-overlay-is-shown).dark-theme.windows .windows-caption-buttons .caption-minimise > svg { stroke: #985712; }
+
+/* no Windows-style hover fills */
+body.windows .windows-caption-buttons .caption-close:hover,
+body.windows .windows-caption-buttons .caption-close:active { background-color: #ff5f57; }
+body.windows .windows-caption-buttons .caption-minimise:hover,
+body.windows .windows-caption-buttons .caption-minimise:active { background-color: #febc2e; }
+body.windows .windows-caption-buttons .caption-maximize:hover,
+body.windows .windows-caption-buttons .caption-restore:hover,
+body.windows .windows-caption-buttons .caption-maximize:active,
+body.windows .windows-caption-buttons .caption-restore:active { background-color: #28c840; }
+body.windows .windows-caption-buttons .element:active {
+  filter: brightness(0.82);
+}
+body.windows .windows-caption-buttons .caption-close:hover > svg,
+body.windows .windows-caption-buttons .caption-close:active > svg {
+  stroke: #7e0508;
+  stroke-width: 1.3px;
+}

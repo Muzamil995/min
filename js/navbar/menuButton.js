@@ -6,7 +6,7 @@ var settings = require('util/settings/settings.js')
 var menuButton = document.getElementById('menu-button')
 
 function showSecondaryMenu () {
-  var navbar = document.getElementById('navbar')
+  var navbar = document.getElementById('navbar-toolbar')
   var rect = menuButton.getBoundingClientRect()
   var navbarRect = navbar.getBoundingClientRect()
 

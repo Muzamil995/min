@@ -158,10 +158,12 @@ const webviews = {
         height: window.innerHeight
       }
     } else {
-      if (!hasSeparateTitlebar && (window.platformType === 'linux' || window.platformType === 'windows') && !windowIsMaximized && !windowIsFullscreen) {
-        var navbarHeight = 48
-      } else {
-        var navbarHeight = 36
+      // The Safari-style header has two rows (toolbar + tabs): use its real height, which also
+      // includes the space above it on Windows / Linux when the window is not maximized.
+      var navbarElement = document.getElementById('navbar')
+      var navbarHeight = navbarElement ? Math.round(navbarElement.getBoundingClientRect().height) : 0
+      if (!navbarHeight) {
+        navbarHeight = (!hasSeparateTitlebar && (window.platformType === 'linux' || window.platformType === 'windows') && !windowIsMaximized && !windowIsFullscreen) ? 86 : 74
       }
 
       const viewMargins = webviews.viewMargins
