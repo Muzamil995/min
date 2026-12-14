@@ -23,3 +23,16 @@ details { margin-top: 16px; }
 summary { cursor: pointer; color: #475569; }
 .error { color: #b91c1c; }
 .ok { color: #15803d; }
+.hint-inline { font-size: 11px; color: #94a3b8; margin-left: 4px; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.office { margin-top: 22px; padding-top: 4px; border-top: 1px solid #e2e8f0; }
+.office-list { display: grid; gap: 8px; margin-top: 12px; }
+.exit-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
+.exit-row.active { border-color: #86efac; background: #f0fdf4; }
+.exit-row .info { flex: 1; min-width: 0; }
+.exit-row strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exit-row small { color: #64748b; }
+.exit-row button { margin-top: 0; white-space: nowrap; }
+.badge { font-size: 12px; color: #15803d; font-weight: 600; white-space: nowrap; }
+.browser-list { margin: 8px 0 0; padding-left: 18px; color: #334155; }
+.browser-list .off { color: #94a3b8; }

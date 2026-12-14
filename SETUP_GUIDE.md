@@ -68,8 +68,9 @@ Do this once for the whole company.
 3. In the Tailscale admin console, open **Machines**, find the American PC, and click **⋯** →
    **Edit route settings…** → tick **Use as exit node** → **Save**.
 4. On the same machine's menu choose **Disable key expiry**, so it never drops off the network.
-5. Note its **Tailscale name** (for example `us-office-pc`) or its **100.x.x.x address**. Each
-   agent PC needs this value.
+5. Note its **Tailscale name** (for example `us-office-pc`) or its **100.x.x.x address**. With
+   Office control (section 4.4) you choose it once for every browser; without it, each agent PC
+   needs this value.
 6. Keep this PC on, awake (turn off sleep) and connected during working hours. If it goes offline,
    the agents' browsers stop until it is back.
 
@@ -80,12 +81,15 @@ In the admin console go to **Access controls** and make sure the policy:
 - defines a tag for the browsers, and
 - lets that tag use the internet through the exit node.
 
-Example (add these parts to your existing policy; replace the email with your admin's):
+Example (add these parts to your existing policy). The two `synapse-exit` tags are used by Office
+control (section 4.4); `autogroup:admin` means every admin of your Tailscale account may set them.
 
 ```json
 {
   "tagOwners": {
-    "tag:synapse-browser": ["admin@yourcompany.com"]
+    "tag:synapse-browser": ["autogroup:admin"],
+    "tag:synapse-exit": ["autogroup:admin"],
+    "tag:synapse-exit-active": ["autogroup:admin"]
   },
   "acls": [
     { "action": "accept", "src": ["tag:synapse-browser"], "dst": ["autogroup:internet:*"] }
@@ -116,6 +120,40 @@ recommended.
 > Create a new key when the old one expires, and update it on PCs that need to sign in again
 > (section 7.3).
 
+### 4.4 Office control: choose the American PC for every browser at once
+
+Websites sometimes block the American PC's internet address. Office control lets the admin move
+**every browser** to another American PC from one place, without visiting each agent PC.
+
+How it works: the admin marks one American PC with the tag `tag:synapse-exit-active`. Every
+browser that has **Follow the admin's choice** ticked (the default) checks Tailscale every few
+seconds and moves to the marked PC by itself, usually within 10 seconds. No extra server is needed.
+
+**One-time set-up on the admin's PC**
+
+1. Add the three tags to the access rules (section 4.2).
+2. In the admin console go to **Settings** → **Keys** → **Generate access token…** Pick an expiry
+   (1 to 90 days) and copy the token (it starts with `tskey-api-`).
+3. In the browser on **the admin's PC only**: **Help → Network…** → unlock → **Office control** →
+   paste the token → **Save token**. It is kept encrypted on that PC. Agent PCs do not need it.
+
+**Every time an address is blocked**
+
+1. Have another American PC ready: Tailscale installed, **Run exit node** on, and **Use as exit
+   node** approved (section 4.1). A new PC waiting for approval is listed under Office control.
+2. **Help → Network…** → unlock → **Office control** → **Refresh list**. Each American PC shows
+   whether it is online and the public internet address websites see.
+3. Click **Use for all browsers** next to the new one. It now shows **Used by all browsers**, and
+   every following browser moves to it. Pages that were open reconnect through the new PC.
+
+Without the browser, the same can be done in the Tailscale admin console: **Machines** → the new
+American PC → **⋯** → **Edit ACL tags…** → add `tag:synapse-exit-active`, then remove it from the
+old one.
+
+> **Note.** Marking a PC with a tag makes the tag its owner in Tailscale (its key expiry is turned
+> off). That is expected for American PCs. The access token expires after the days you chose:
+> create a new one and save it again when Office control says the token was not accepted.
+
 ---
 
 ## 5. Setting up each agent PC (admin)
@@ -133,7 +171,8 @@ recommended.
    | Field | What to put |
    |---|---|
    | **Send all browsing through the American PC** | Tick to turn it on. |
-   | **American PC (exit node)** | The Tailscale name or 100.x.x.x address from step 4.1.5. |
+   | **Follow the admin's choice of American PC** | Leave ticked so the PC follows Office control (section 4.4). Untick only to pin this PC to the American PC typed below. |
+   | **American PC (exit node)** | The Tailscale name or 100.x.x.x address from step 4.1.5. Used when the admin has not chosen one in Office control. Can be left empty when Office control is in use. |
    | **This PC's name on Tailscale** | Filled in from the PC's own name. Change it if you want a clearer name, for example `synapse-floor2-pc14` (only a–z, 0–9 and -). |
    | **Tailscale auth key** | The `tskey-auth-…` key from step 4.3. |
 
@@ -170,10 +209,13 @@ To change the admin password on a PC: **Help → Network…** → unlock → **C
 Network window → unlock → untick **Send all browsing through the American PC** → **Save**. The PC
 goes back to the normal internet and the browser's Tailscale stops.
 
-### 7.2 Move all PCs to a different American PC
+### 7.2 Move all PCs to a different American PC (for example, the address is blocked)
 
 1. Set up the new exit node (section 4.1).
-2. On each agent PC: Network window → unlock → change **American PC (exit node)** → **Save**.
+2. On the admin's PC: Network window → unlock → **Office control** → **Use for all browsers** next
+   to the new PC (section 4.4). All PCs that follow the admin move by themselves.
+3. Only PCs where **Follow the admin's choice** is unticked need to be changed by hand: Network
+   window → unlock → change **American PC (exit node)** → **Save**.
 
 ### 7.3 Replace the auth key (expired or leaked)
 
@@ -205,6 +247,10 @@ off). On that PC:
 
 | Message in the Network window | What to do |
 |---|---|
+| *No American PC is chosen yet…* | Choose one in Office control (section 4.4), or type one in **American PC (exit node)** on this PC. |
+| *Moving to the American PC …* | The admin chose another American PC; the browser switches within a few seconds. |
+| Office control: *Tailscale did not accept the API access token* | The token is wrong or expired. Create a new one (section 4.4) and save it. |
+| Office control: *Tailscale refused the tags* | The tags are missing from the access rules. Add them (section 4.2). |
 | *The American PC (…) is offline.* | Turn on the American PC, check it has internet and that Tailscale is running and signed in there. Then press **Try again**. |
 | *The American PC (…) is not working as an exit node…* | On the American PC turn on **Run exit node**, and approve **Use as exit node** in the admin console (section 4.1). Check that the name or address in the Network window is exactly right. |
 | *Tailscale signed this PC out. The admin has to add a new auth key.* | The PC was removed from Tailscale, or its sign-in expired. Add a valid key (section 7.3). |

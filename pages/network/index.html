@@ -44,9 +44,14 @@
         <input id="enabled" type="checkbox" />
         <span>Send all browsing through the American PC</span>
       </label>
-      <label>American PC (exit node)
+      <label class="row">
+        <input id="follow-admin" type="checkbox" />
+        <span>Follow the admin's choice of American PC (Office control)</span>
+      </label>
+      <label>American PC (exit node) <span class="hint-inline">used when the admin has not chosen one</span>
         <input id="exit-node" placeholder="Tailscale name or 100.x.x.x address" />
       </label>
+      <p id="using" class="hint" hidden></p>
       <label>This PC's name on Tailscale
         <input id="hostname" placeholder="synapse-pc-name" />
       </label>
@@ -54,6 +59,25 @@
         <input id="auth-key" type="password" placeholder="tskey-auth-... (leave empty to keep the saved key)" autocomplete="off" />
       </label>
       <button id="save-button">Save</button>
+
+      <section id="office" class="office">
+        <h2>Office control: all browsers</h2>
+        <p class="hint">Choose the American PC that every office browser uses. Browsers that follow the admin move to it within about 10 seconds. Needed only on the admin's PC.</p>
+        <label>Tailscale API access token <span id="api-token-saved" class="saved" hidden>saved</span>
+          <input id="api-token" type="password" placeholder="tskey-api-..." autocomplete="off" />
+        </label>
+        <div class="buttons">
+          <button id="api-token-button" class="secondary">Save token</button>
+          <button id="office-refresh" class="secondary">Refresh list</button>
+        </div>
+        <div id="office-exits" class="office-list"></div>
+        <p id="office-pending" class="hint" hidden></p>
+        <details id="office-browsers-box" hidden>
+          <summary id="office-browsers-title">Browsers</summary>
+          <ul id="office-browsers" class="browser-list"></ul>
+        </details>
+      </section>
+
       <details>
         <summary>Change admin password</summary>
         <input id="change-password" type="password" placeholder="New admin password (at least 8 characters)" autocomplete="new-password" />
