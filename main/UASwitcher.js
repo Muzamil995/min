@@ -56,9 +56,8 @@ function enableGoogleUASwitcher (ses) {
       }
     }
 
-    const chromiumVersion = process.versions.chrome.split('.')[0]
-    details.requestHeaders['SEC-CH-UA'] = `"Chromium";v="${chromiumVersion}", " Not A;Brand";v="99"`
-    details.requestHeaders['SEC-CH-UA-MOBILE'] = '?0'
+    // Client hints (Sec-CH-UA...) are left to Chromium. Rewriting them made the header disagree with
+    // navigator.userAgentData, which bot checks (YouTube, Google sign-in) can treat as a fake browser.
 
     callback({ cancel: false, requestHeaders: details.requestHeaders })
   })

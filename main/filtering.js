@@ -1,5 +1,8 @@
+// Synapse Labs Browser: ad and tracker blocking is off by default. It is a work browser and every
+// website has to keep working; blocking Google's ad and verification scripts made YouTube stop after
+// about a minute ("Something went wrong. Refresh or try again later"). It can be turned on in Settings.
 var defaultFilteringSettings = {
-  blockingLevel: 1,
+  blockingLevel: 0,
   contentTypes: [],
   exceptionDomains: []
 }
@@ -119,8 +122,14 @@ function requestIsThirdParty (baseDomain, requestURL) {
   return !(parser.isSameOriginHost(baseDomain, requestDomain) || parser.isSameOriginHost(requestDomain, baseDomain))
 }
 
+// Sites that break when their ad or verification requests are blocked: never blocked, even when
+// blocking is turned on. Includes their subdomains (m.youtube.com, music.youtube.com).
+const alwaysAllowedDomains = ['youtube.com', 'youtube-nocookie.com']
+
 function requestDomainIsException (domain) {
-  return enabledFilteringOptions.exceptionDomains.includes(removeWWW(domain))
+  const site = removeWWW(domain || '')
+  return enabledFilteringOptions.exceptionDomains.includes(site) ||
+    alwaysAllowedDomains.some(allowed => site === allowed || site.endsWith('.' + allowed))
 }
 
 function filterPopups (url) {

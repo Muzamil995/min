@@ -96,7 +96,8 @@ const contentBlockingToggle = {
       return
     }
 
-    if (settings.get('filtering') && settings.get('filtering').blockingLevel === 0) {
+    // blocking is off by default (no saved setting) in Synapse Labs Browser
+    if (!settings.get('filtering') || !settings.get('filtering').blockingLevel) {
       button.hidden = true
       return
     }

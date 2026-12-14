@@ -159,7 +159,7 @@ old one.
 ## 5. Setting up each agent PC (admin)
 
 1. Open Synapse Labs Browser.
-2. Open the menu (**≡** at the top right, or **Alt** on the keyboard) → **Help** → **Network…**
+2. Open the menu (the **⋮** button at the top left, just right of the red/yellow/green window buttons, or press **Alt** on the keyboard) → **Help** → **Network…**
 3. **First time on this PC: create the admin password.**
    - At least 8 characters. Type it twice and click **Create password**.
    - Only someone who knows this password can change the network settings on this PC. Agents can
