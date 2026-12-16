@@ -11,7 +11,7 @@
       <img src="../../icons/icon256.png" alt="" />
       <div>
         <h1>Network</h1>
-        <p>Synapse Labs Browser</p>
+        <p>Synapse Labs Browser <span id="version"></span></p>
       </div>
     </header>
 
@@ -22,71 +22,26 @@
         <p id="status-message"></p>
       </div>
     </section>
-    <button id="retry" class="secondary" hidden>Try again</button>
+    <button id="retry" class="secondary">Try again</button>
 
-    <section id="create-admin" hidden>
-      <h2>Create the admin password</h2>
-      <p class="hint">Only someone with this password can change the network settings. Keep it safe: it cannot be shown again.</p>
-      <input id="new-admin-password" type="password" placeholder="Admin password (at least 8 characters)" autocomplete="new-password" />
-      <input id="new-admin-password2" type="password" placeholder="Type it again" autocomplete="new-password" />
-      <button id="create-admin-button">Create password</button>
+    <section id="update" class="status update" hidden>
+      <div>
+        <strong id="update-title"></strong>
+        <p id="update-message"></p>
+      </div>
     </section>
+    <button id="install-update" hidden>Restart now and update</button>
 
-    <section id="unlock" hidden>
-      <h2>Admin settings</h2>
-      <input id="admin-password" type="password" placeholder="Admin password" autocomplete="current-password" />
-      <button id="unlock-button">Unlock</button>
-    </section>
-
-    <section id="settings" hidden>
-      <h2>Tailscale</h2>
-      <label class="row">
-        <input id="enabled" type="checkbox" />
-        <span>Send all browsing through the American PC</span>
-      </label>
-      <label class="row">
-        <input id="follow-admin" type="checkbox" />
-        <span>Follow the admin's choice of American PC (Office control)</span>
-      </label>
-      <label>American PC (exit node) <span class="hint-inline">used when the admin has not chosen one</span>
-        <input id="exit-node" placeholder="Tailscale name or 100.x.x.x address" />
-      </label>
-      <p id="using" class="hint" hidden></p>
-      <label>This PC's name on Tailscale
-        <input id="hostname" placeholder="synapse-pc-name" />
-      </label>
-      <label>Tailscale auth key <span id="key-saved" class="saved" hidden>saved</span>
-        <input id="auth-key" type="password" placeholder="tskey-auth-... (leave empty to keep the saved key)" autocomplete="off" />
-      </label>
-      <button id="save-button">Save</button>
-
-      <section id="office" class="office">
-        <h2>Office control: all browsers</h2>
-        <p class="hint">Choose the American PC that every office browser uses. Browsers that follow the admin move to it within about 10 seconds. Needed only on the admin's PC.</p>
-        <label>Tailscale API access token <span id="api-token-saved" class="saved" hidden>saved</span>
-          <input id="api-token" type="password" placeholder="tskey-api-..." autocomplete="off" />
-        </label>
-        <div class="buttons">
-          <button id="api-token-button" class="secondary">Save token</button>
-          <button id="office-refresh" class="secondary">Refresh list</button>
-        </div>
-        <div id="office-exits" class="office-list"></div>
-        <p id="office-pending" class="hint" hidden></p>
-        <details id="office-browsers-box" hidden>
-          <summary id="office-browsers-title">Browsers</summary>
-          <ul id="office-browsers" class="browser-list"></ul>
-        </details>
-      </section>
-
-      <details>
-        <summary>Change admin password</summary>
-        <input id="change-password" type="password" placeholder="New admin password (at least 8 characters)" autocomplete="new-password" />
-        <button id="change-password-button" class="secondary">Change password</button>
-      </details>
-    </section>
+    <h2>This PC</h2>
+    <dl>
+      <dt>PC name</dt><dd id="pc-name"></dd>
+      <dt>Name on Tailscale</dt><dd id="hostname"></dd>
+      <dt>American PC</dt><dd id="using"></dd>
+      <dt>CRM</dt><dd id="crm"></dd>
+    </dl>
+    <p class="hint">The network is set up by a manager in the CRM (Synapse Labs Browser page). Nothing is changed on this PC.</p>
 
     <p id="error" class="error" hidden></p>
-    <p id="ok" class="ok" hidden></p>
     <script src="network.js"></script>
   </body>
 </html>

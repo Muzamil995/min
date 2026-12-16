@@ -1,19 +1,28 @@
-/* Synapse Labs Browser network: all browsing through an American PC over Tailscale.
+/* Synapse Labs Browser network: all browsing through an American PC over Tailscale, run from the CRM.
  *
- * Standalone: everything is set inside the browser (Network window), behind an admin password.
- * - Not set up (or turned off by the admin): the browser uses this PC's normal internet.
- * - Turned on: every website goes through Tailscale's exit node (the American PC). Tailscale runs
- *   inside the browser (userspace: no install, no admin rights on the PC) and the browser's sessions
- *   use its local SOCKS5 proxy. If the tunnel is down the browser is blocked - it never falls back
- *   to this PC's own internet - and the Network window says why.
- * - The Tailscale auth key is kept encrypted with the operating system's key (safeStorage); the
- *   admin password is kept as a scrypt hash.
+ * Managed from the CRM (Synapse Labs Browser page); nothing is set on the PC itself.
+ * - Every few seconds the browser checks in with the CRM: it reports this PC's name, its version and
+ *   its network state, and is told how its network must be set up (on/off, the exit node, its name
+ *   on Tailscale). The first time, it registers and waits until a manager approves the PC.
+ * - Off (or not approved yet): the browser uses this PC's normal internet.
+ * - On: every website goes through Tailscale's exit node (the American PC). Tailscale runs inside the
+ *   browser (userspace: no install, no admin rights on the PC) and the browser's sessions use its
+ *   local SOCKS5 proxy. If the tunnel is down the browser is blocked - it never falls back to this
+ *   PC's own internet - and the Network window says why.
+ * - The CRM names the exit node by its Tailscale node id and name, never by its 100.x address (that
+ *   changes when an exit PC is set up again): the browser finds the address on Tailscale itself.
+ * - The last settings from the CRM are kept on disk, so the browser works the same while the CRM
+ *   cannot be reached.
+ * - The Tailscale auth key and the browser's CRM secret are kept encrypted with the operating
+ *   system's key (safeStorage).
+ * - Updates: when the CRM has a newer installer, the browser downloads it, checks its size and
+ *   sha512, and asks to restart; if the agent chooses Later it is installed when the browser closes.
  *
  * main/ files are concatenated into one script, so everything here stays inside this block.
  */
-/* global AbortSignal */
+/* global AbortSignal, isInstallerRunning, isFirstInstance */
 {
-  const { app: tApp, BrowserWindow: TWindow, ipcMain: tIpc, safeStorage: tSafe, session: tSession } = require('electron')
+  const { app: tApp, BrowserWindow: TWindow, ipcMain: tIpc, safeStorage: tSafe, session: tSession, dialog: tDialog } = require('electron')
   const tPath = require('path')
   const tFs = require('fs')
   const tNet = require('net')
@@ -22,24 +31,21 @@
   const { spawn: tSpawn, execFile: tExecFile } = require('child_process')
 
   const POLL_MS = 5000
-  const UNLOCK_MS = 10 * 60 * 1000
+  const CHECKIN_MS = 15000
+  const CRM_TIMEOUT_MS = 20000
+  const RETRY_APPLY_MS = 60 * 1000
+  const ASK_UPDATE_MS = 2 * 60 * 60 * 1000
+  const RETRY_DOWNLOAD_MS = 10 * 60 * 1000
   // A proxy nobody listens on: while the tunnel is down every request fails instead of leaving
   // through this PC's own internet.
   const BLOCKED_PROXY = { proxyRules: 'socks5://127.0.0.1:9', proxyBypassRules: '<-loopback>' }
-  const EXIT_NODE = /^[A-Za-z0-9][A-Za-z0-9.\-:]{0,99}$/
   const HOSTNAME = /^[a-z0-9][a-z0-9-]{0,62}$/
-  // Office control: the admin marks one American PC with ACTIVE_TAG (from the Network window or the
-  // Tailscale admin console) and every browser that follows the admin moves to it by itself.
-  const ACTIVE_TAG = 'tag:synapse-exit-active'
-  const EXIT_TAG = 'tag:synapse-exit'
-  const BROWSER_TAG = 'tag:synapse-browser'
-  const TS_API = 'https://api.tailscale.com/api/v2'
-  const NODE_ID = /^[A-Za-z0-9]{1,64}$/
   const SET_RETRY_MS = 15000
 
   const dataDir = () => tPath.join(tApp.getPath('userData'), 'synapse-network')
   const configFile = () => tPath.join(dataDir(), 'config.json')
   const tsStateDir = () => tPath.join(dataDir(), 'tailscale')
+  const updateDir = () => tPath.join(dataDir(), 'update')
   const binDir = tPath.join(__dirname, 'tailscale', process.platform + '-' + process.arch)
   const exe = (name) => tPath.join(binDir, name + (process.platform === 'win32' ? '.exe' : ''))
   const socketPath = () => process.platform === 'win32'
@@ -57,19 +63,19 @@
     window: null,
     timer: null,
     busy: false,
-    tickets: new Map(), // unlock ticket -> expiry
-    failures: { count: 0, until: 0 },
     desired: null, // the American PC this browser should use right now (see desiredExit)
     lastSet: 0,
     exitError: ''
   }
 
-  // --- which American PC to use (pure functions; scripts/testExitChoice.js checks them) ---
-  // exit-choice:start
-  function peerTags (peer) {
-    return Array.isArray(peer && peer.Tags) ? peer.Tags : []
-  }
+  // The CRM connection. status: starting / pending (waiting for approval) / ok / offline.
+  const crm = { status: 'starting', message: '', lastContact: 0, timer: null, busy: false, pollMs: CHECKIN_MS, lastApply: 0, started: false }
 
+  // The self-update. state: idle / downloading / ready / installing / failed.
+  const updater = { state: 'idle', version: '', error: '', file: '', asked: 0, failedAt: 0 }
+
+  // --- which American PC to use, and what this PC sees (pure functions; scripts/testExitChoice.js checks them) ---
+  // exit-choice:start
   function peerName (peer) {
     return peer.HostName || String(peer.DNSName || '').split('.')[0] || peer.ID || ''
   }
@@ -88,87 +94,50 @@
     }) || null
   }
 
-  // The American PC the admin marked for everyone: online ones first, then by name.
-  function adminChoice (status) {
-    const peers = Object.values((status && status.Peer) || {}).filter((p) => p.ExitNodeOption && peerTags(p).includes(ACTIVE_TAG))
-    peers.sort((a, b) => (b.Online === true) - (a.Online === true) || peerName(a).localeCompare(peerName(b)))
-    return peers[0] || null
+  // The exit node the CRM chose ({ id, name }): found by its node id first (stable), else by name.
+  // arg is what `tailscale set --exit-node=` gets: the node's current address when it is listed.
+  function desiredExit (status, managed) {
+    const want = managed && managed.exitNode
+    if (!want || (!want.id && !want.name)) return null
+    const peers = Object.values((status && status.Peer) || {})
+    const peer = (want.id && peers.find((p) => p.ID === want.id)) || (want.name && findPeer(status, want.name)) || null
+    if (peer && peerIp(peer)) return { arg: peerIp(peer), id: peer.ID, label: peerName(peer) }
+    return { arg: want.name || '', id: want.id || '', label: want.name || want.id }
   }
 
-  // Following the admin wins; the American PC typed on this PC is the fallback.
-  function desiredExit (status, config) {
-    if (config.followAdmin !== false) {
-      const peer = adminChoice(status)
-      if (peer && peerIp(peer)) return { arg: peerIp(peer), id: peer.ID, label: peerName(peer), source: 'admin' }
+  // The exit nodes this PC sees on Tailscale, as the CRM lists them for the managers.
+  function exitNodesSeen (status) {
+    return Object.values((status && status.Peer) || {})
+      .filter((p) => p.ExitNodeOption && p.ID)
+      .map((p) => ({ id: p.ID, name: peerName(p), ip: peerIp(p), online: p.Online === true }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  // 1.2.3 vs 1.2.10; a pre-release (1.2.3-beta) is older than its release.
+  function compareVersions (a, b) {
+    const split = (v) => {
+      const parts = String(v || '').split('-')
+      return { nums: parts[0].split('.').map((n) => Number(n) || 0), pre: parts.slice(1).join('-') }
     }
-    if (config.exitNode) {
-      const peer = findPeer(status, config.exitNode)
-      return { arg: config.exitNode, id: peer ? peer.ID : '', label: config.exitNode, source: 'manual' }
+    const x = split(a)
+    const y = split(b)
+    for (let i = 0; i < 3; i++) {
+      const d = (x.nums[i] || 0) - (y.nums[i] || 0)
+      if (d) return d > 0 ? 1 : -1
     }
-    return null
-  }
-
-  function isExitRoute (route) {
-    return route === '0.0.0.0/0' || route === '::/0'
-  }
-
-  // The first public IPv4 Tailscale saw for a machine: the address websites see.
-  function publicIpv4 (endpoints) {
-    for (const ep of endpoints || []) {
-      const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):\d+$/.exec(String(ep))
-      if (!m) continue
-      const a = Number(m[1])
-      const b = Number(m[2])
-      if (a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254)) continue
-      return m.slice(1, 5).join('.')
-    }
-    return ''
-  }
-
-  // What the admin's Office control list shows, from the Tailscale API's device list.
-  function officeView (devices) {
-    const short = (d) => d.hostname || String(d.name || '').split('.')[0]
-    const exits = devices
-      .filter((d) => (d.enabledRoutes || []).some(isExitRoute))
-      .map((d) => ({
-        nodeId: d.nodeId || d.id,
-        name: short(d),
-        online: Boolean(d.connectedToControl),
-        lastSeen: d.lastSeen || '',
-        publicIp: publicIpv4(d.clientConnectivity && d.clientConnectivity.endpoints),
-        active: (d.tags || []).includes(ACTIVE_TAG)
-      }))
-      .sort((a, b) => (b.active - a.active) || (b.online - a.online) || a.name.localeCompare(b.name))
-    const pending = devices
-      .filter((d) => (d.advertisedRoutes || []).some(isExitRoute) && !(d.enabledRoutes || []).some(isExitRoute))
-      .map(short)
-    const browsers = devices
-      .filter((d) => (d.tags || []).includes(BROWSER_TAG))
-      .map((d) => ({ name: short(d), online: Boolean(d.connectedToControl), lastSeen: d.lastSeen || '' }))
-      .sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name))
-    return { exits, pending, browsers }
-  }
-
-  // New tag lists: the chosen PC gets the active tag, every other American PC loses it.
-  function assignTags (devices, nodeId) {
-    const uniq = (list) => [...new Set(list)]
-    const target = devices.find((d) => (d.nodeId || d.id) === nodeId)
-    if (!target) throw new Error('That American PC is no longer on Tailscale. Press Refresh.')
-    if (!(target.enabledRoutes || []).some(isExitRoute)) throw new Error('That PC is not approved as an exit node in Tailscale.')
-    const changes = [{ nodeId, tags: uniq([...(target.tags || []), EXIT_TAG, ACTIVE_TAG]) }]
-    for (const d of devices) {
-      const id = d.nodeId || d.id
-      if (id === nodeId || !(d.tags || []).includes(ACTIVE_TAG)) continue
-      changes.push({ nodeId: id, tags: uniq([...d.tags.filter((t) => t !== ACTIVE_TAG), EXIT_TAG]) })
-    }
-    return changes
+    if (x.pre === y.pre) return 0
+    if (!x.pre) return 1
+    if (!y.pre) return -1
+    return x.pre > y.pre ? 1 : -1
   }
   // exit-choice:end
 
   // --- settings file ---
+  // { crmUrl, deviceId, secretEnc, authKeyEnc, keyId, managed: { enabled, exitNode, hostname, relogin },
+  //   configId, appliedConfigId, applyError, reloginDone }
   function readConfig () {
     try {
-      return JSON.parse(tFs.readFileSync(configFile(), 'utf8'))
+      return migrate(JSON.parse(tFs.readFileSync(configFile(), 'utf8')))
     } catch (e) {
       return {}
     }
@@ -176,7 +145,30 @@
 
   function writeConfig (config) {
     tFs.mkdirSync(dataDir(), { recursive: true })
-    tFs.writeFileSync(configFile(), JSON.stringify(config, null, 2))
+    const tmp = configFile() + '.tmp'
+    tFs.writeFileSync(tmp, JSON.stringify(config, null, 2))
+    tFs.renameSync(tmp, configFile())
+  }
+
+  function updateConfig (change) {
+    const config = readConfig()
+    change(config)
+    writeConfig(config)
+    return config
+  }
+
+  // Settings saved by the old Network window (admin password) are used until the CRM sends its own.
+  function migrate (config) {
+    if (!config.managed && (config.enabled !== undefined || config.admin)) {
+      config.managed = {
+        enabled: Boolean(config.enabled && config.exitNode),
+        exitNode: config.exitNode ? { id: '', name: String(config.exitNode) } : null,
+        hostname: HOSTNAME.test(String(config.hostname || '')) ? config.hostname : '',
+        relogin: 0
+      }
+      for (const old of ['enabled', 'exitNode', 'followAdmin', 'hostname', 'admin', 'apiTokenEnc']) delete config[old]
+    }
+    return config
   }
 
   function seal (text) {
@@ -186,32 +178,6 @@
 
   function unseal (text) {
     try { return text ? tSafe.decryptString(Buffer.from(text, 'base64')) : '' } catch (e) { return '' }
-  }
-
-  // --- admin password ---
-  function hashPassword (password, salt = tCrypto.randomBytes(16).toString('hex')) {
-    return { salt, hash: tCrypto.scryptSync(String(password), salt, 64).toString('hex') }
-  }
-
-  function passwordMatches (password, saved) {
-    if (!saved || !saved.salt || !saved.hash) return false
-    const test = Buffer.from(hashPassword(password, saved.salt).hash, 'hex')
-    const good = Buffer.from(saved.hash, 'hex')
-    return test.length === good.length && tCrypto.timingSafeEqual(test, good)
-  }
-
-  function newTicket () {
-    const ticket = tCrypto.randomBytes(24).toString('hex')
-    tunnel.tickets.set(ticket, Date.now() + UNLOCK_MS)
-    return ticket
-  }
-
-  function checkTicket (ticket) {
-    const until = tunnel.tickets.get(ticket)
-    if (!until || until < Date.now()) {
-      tunnel.tickets.delete(ticket)
-      throw new Error('Unlock with the admin password again.')
-    }
   }
 
   // --- proxy on every session ---
@@ -314,21 +280,25 @@
 
   const lastLine = (r, fallback) => (r.stderr || r.stdout).trim().split('\n').pop() || fallback
 
-  // Signs in with the saved key when needed; the American PC is then chosen by chooseExit.
+  // Signs in with the office key when needed (or when the CRM asked to sign in again); the American
+  // PC is then chosen by chooseExit.
   async function bringUp (config) {
+    const managed = config.managed || {}
     await startDaemon()
+    if (managed.relogin && managed.relogin !== config.reloginDone) {
+      await ts(['logout'], 20000)
+      updateConfig((c) => { c.reloginDone = managed.relogin })
+    }
     const status = await tsStatus()
     const needsLogin = !status || ['NeedsLogin', 'NoState', 'Stopped'].includes(status.BackendState)
-    const hostname = config.hostname || defaultHostname()
+    const hostname = HOSTNAME.test(String(managed.hostname || '')) ? managed.hostname : defaultHostname()
     if (needsLogin) {
       const key = unseal(config.authKeyEnc)
-      if (!key) throw new Error('The admin has to add a Tailscale auth key.')
+      if (!key) throw new Error('Waiting for the Tailscale key from the CRM.')
       const keyFile = tPath.join(dataDir(), 'key.tmp')
       tFs.writeFileSync(keyFile, key, { mode: 0o600 })
-      // A fixed American PC can be set at once; the admin's choice is known only after sign-in.
-      const exitArgs = config.followAdmin === false && config.exitNode ? ['--exit-node=' + config.exitNode] : []
       try {
-        const r = await ts(['up', '--reset', '--auth-key=file:' + keyFile, '--hostname=' + hostname, ...exitArgs, '--exit-node-allow-lan-access=false', '--timeout=60s'], 75000)
+        const r = await ts(['up', '--reset', '--auth-key=file:' + keyFile, '--hostname=' + hostname, '--exit-node-allow-lan-access=false', '--timeout=60s'], 75000)
         if (!r.ok) throw new Error(lastLine(r, 'Could not sign in to Tailscale.'))
       } finally {
         try { tFs.unlinkSync(keyFile) } catch (e) {}
@@ -338,7 +308,7 @@
       if (!r.ok) throw new Error(lastLine(r, 'Could not update Tailscale.'))
     }
     tunnel.lastSet = 0
-    await chooseExit(config, await tsStatus(), true)
+    await chooseExit(managed, await tsStatus(), true)
   }
 
   function closeConnections () {
@@ -348,8 +318,8 @@
   }
 
   // Points Tailscale at the American PC this browser should use. Returns true when it switched.
-  async function chooseExit (config, status, force) {
-    const want = desiredExit(status, config)
+  async function chooseExit (managed, status, force) {
+    const want = desiredExit(status, managed)
     tunnel.desired = want
     if (!want || !status || status.BackendState !== 'Running') return false
     const current = status.ExitNodeStatus ? status.ExitNodeStatus.ID : ''
@@ -357,8 +327,10 @@
       tunnel.exitError = ''
       return false
     }
-    // A typed name Tailscale has not listed yet: keep what Tailscale already uses.
-    if (!want.id && current && !force) return false
+    if (!want.arg) {
+      tunnel.exitError = 'The exit node chosen in the CRM is not on Tailscale.'
+      return false
+    }
     if (!force && Date.now() - tunnel.lastSet < SET_RETRY_MS) return false
     tunnel.lastSet = Date.now()
     const r = await ts(['set', '--exit-node=' + want.arg, '--exit-node-allow-lan-access=false'], 20000)
@@ -376,11 +348,12 @@
   async function checkTunnel () {
     if (tunnel.mode === 'direct' || tunnel.busy) return
     const config = readConfig()
+    const managed = config.managed || {}
     let status = await tsStatus()
     if (status && status.BackendState === 'Running') {
       tunnel.busy = true
       try {
-        if (await chooseExit(config, status, false)) status = await tsStatus()
+        if (await chooseExit(managed, status, false)) status = await tsStatus()
       } catch (e) {
         tunnel.exitError = e.message
       } finally {
@@ -389,89 +362,310 @@
     }
     const want = tunnel.desired
     const name = want ? want.label : ''
-    const by = want && want.source === 'admin' ? ', chosen by the admin' : ''
     const running = status && status.BackendState === 'Running'
     const onWanted = running && status.ExitNodeStatus && (!want || !want.id || status.ExitNodeStatus.ID === want.id)
-    if (running && !want) setMode('blocked', 'No American PC is chosen yet. The admin has to choose one in Office control, or type one on this PC.')
-    else if (onWanted && status.ExitNodeStatus.Online) setMode('connected', 'Connected through the American PC (' + name + by + ').')
-    else if (running && status.ExitNodeStatus && !onWanted) setMode('connecting', 'Moving to the American PC ' + name + by + '...')
+    if (running && !want) setMode('blocked', 'No American PC is chosen yet. A manager has to choose one in the CRM (Synapse Labs Browser page).')
+    else if (onWanted && status.ExitNodeStatus.Online) setMode('connected', 'Connected through the American PC (' + name + ').')
+    else if (running && status.ExitNodeStatus && !onWanted) setMode('connecting', 'Moving to the American PC ' + name + '...')
     else if (running && !status.ExitNodeStatus) setMode('blocked', 'The American PC (' + name + ') is not working as an exit node. Check it is online and approved as an exit node in Tailscale.' + (tunnel.exitError ? ' (' + tunnel.exitError + ')' : ''))
     else if (running) setMode('blocked', 'The American PC (' + name + ') is offline.')
-    else if (status && status.BackendState === 'NeedsLogin') setMode('blocked', 'Tailscale signed this PC out. The admin has to add a new auth key.')
+    else if (status && status.BackendState === 'NeedsLogin' && config.applyError) setMode('blocked', 'Could not sign in to Tailscale (' + config.applyError + '). A manager has to check the Tailscale key in the CRM.')
+    else if (status && status.BackendState === 'NeedsLogin') setMode('blocked', 'Tailscale signed this PC out. A manager can press "Sign in to Tailscale again" for this PC in the CRM.')
     else setMode('blocked', 'Not connected yet.')
   }
 
-  // Applies the saved settings. Called at start, after saving and on Try again.
+  // Applies the settings saved from the CRM. Called at start, when the CRM sends new settings and on
+  // Try again. Returns the error that stopped it, or ''.
   async function sync () {
-    if (tunnel.busy) return
+    if (tunnel.busy) return ''
     tunnel.busy = true
+    let error = ''
     try {
       const config = readConfig()
-      if (!config.enabled) {
+      const managed = config.managed || {}
+      if (!managed.enabled) {
         stopDaemon()
-        setMode('direct', config.exitNode ? 'Turned off by the admin: normal internet.' : 'Not set up: normal internet.')
-        return
+        setMode('direct', crmDirectMessage())
+        return ''
       }
       if (tunnel.mode === 'direct') setMode('connecting', 'Connecting to the American PC...')
       try {
         await bringUp(config)
       } catch (err) {
+        error = err.message
         setMode('blocked', err.message)
-        return
+        return error
       }
     } finally {
       tunnel.busy = false
     }
     await checkTunnel()
+    return error
   }
 
+  function crmDirectMessage () {
+    if (crm.status === 'pending') return 'Normal internet: this PC is waiting for a manager to approve it in the CRM.'
+    return 'Normal internet: the network is turned off for this PC in the CRM.'
+  }
+
+  // Applies what the CRM sent and remembers the result, which goes back at the next check-in.
+  async function applyManaged () {
+    crm.lastApply = Date.now()
+    const configId = readConfig().configId || ''
+    const error = await sync()
+    updateConfig((c) => { c.appliedConfigId = configId; c.applyError = error })
+  }
+
+  // --- the CRM ---
+  // Addresses from package.json (synapseCrm.urls); SYNAPSE_CRM_URL replaces them (testing). The one
+  // that answered last is tried first, so a move to a new address only needs it in the list.
+  function crmUrls () {
+    if (process.env.SYNAPSE_CRM_URL) return [process.env.SYNAPSE_CRM_URL.replace(/\/+$/, '')]
+    let urls = []
+    try {
+      const pkg = JSON.parse(tFs.readFileSync(tPath.join(__dirname, 'package.json'), 'utf8'))
+      urls = ((pkg.synapseCrm && pkg.synapseCrm.urls) || []).map((u) => String(u).replace(/\/+$/, '')).filter((u) => /^https?:\/\//.test(u))
+    } catch (e) {}
+    const last = readConfig().crmUrl
+    return last && urls.includes(last) ? [last, ...urls.filter((u) => u !== last)] : urls
+  }
+
+  function deviceAuth () {
+    const config = readConfig()
+    const secret = config.secretEnc ? unseal(config.secretEnc) : (config.secretPlain || '')
+    return config.deviceId && secret ? 'Bearer ' + config.deviceId + '.' + secret : ''
+  }
+
+  // A request to the CRM. The next address is tried when one cannot be reached, or answers with a
+  // server error (an old address behind Cloudflare answers 502 / 530 once nothing runs there).
+  async function crmFetch (path, init = {}) {
+    const urls = crmUrls()
+    if (!urls.length) throw new Error('No CRM address is set in this installation.')
+    let lastError = null
+    for (let i = 0; i < urls.length; i++) {
+      const url = urls[i]
+      try {
+        const res = await fetch(url + path, Object.assign({ signal: AbortSignal.timeout(init.timeout || CRM_TIMEOUT_MS) }, init))
+        if (res.status >= 500 && i < urls.length - 1) {
+          lastError = new Error('HTTP ' + res.status)
+          continue
+        }
+        if (res.status < 500 && readConfig().crmUrl !== url) updateConfig((c) => { c.crmUrl = url })
+        return res
+      } catch (e) {
+        lastError = e
+      }
+    }
+    throw new Error('Cannot reach the CRM' + (lastError && lastError.cause && lastError.cause.code ? ' (' + lastError.cause.code + ')' : '') + '.')
+  }
+
+  async function crmJson (path, body, auth) {
+    const headers = { 'Content-Type': 'application/json' }
+    if (auth) headers.Authorization = auth
+    const res = await crmFetch(path, { method: 'POST', headers, body: JSON.stringify(body || {}) })
+    let data = {}
+    try { data = await res.json() } catch (e) {}
+    if (!res.ok || data.success === false) throw Object.assign(new Error(data.message || 'The CRM answered ' + res.status + '.'), { status: res.status, code: data.code })
+    return data
+  }
+
+  function identity () {
+    let windowsUser = ''
+    try { windowsUser = tOs.userInfo().username } catch (e) {}
+    return { pcName: tOs.hostname(), windowsUser, osVersion: tOs.type() + ' ' + tOs.release(), appVersion: tApp.getVersion() }
+  }
+
+  async function register () {
+    const r = await crmJson('/api/synapse-browser/agent/register', identity())
+    updateConfig((c) => {
+      c.deviceId = r.deviceId
+      try {
+        c.secretEnc = seal(r.secret)
+        delete c.secretPlain
+      } catch (e) {
+        c.secretPlain = r.secret
+      }
+    })
+  }
+
+  async function report () {
+    const config = readConfig()
+    const status = await tsStatus()
+    const exit = status && status.ExitNodeStatus
+    const exitPeer = exit && Object.values(status.Peer || {}).find((p) => p.ID === exit.ID)
+    return {
+      body: Object.assign(identity(), {
+        keyId: config.keyId || '',
+        report: {
+          mode: tunnel.mode,
+          message: tunnel.message,
+          backendState: status ? status.BackendState || '' : '',
+          tailscaleIp: status && status.Self ? peerIp(status.Self) : '',
+          tailscaleName: status && status.Self ? status.Self.HostName || '' : '',
+          exitNodeInUse: exit ? { id: exit.ID || '', name: exitPeer ? peerName(exitPeer) : '', online: exit.Online === true } : null,
+          appliedConfigId: config.appliedConfigId || '',
+          applyError: config.applyError || '',
+          update: { state: updater.state, version: updater.version, error: updater.error }
+        },
+        exitNodes: exitNodesSeen(status)
+      })
+    }
+  }
+
+  async function checkIn () {
+    if (crm.busy) return
+    crm.busy = true
+    try {
+      if (!readConfig().deviceId) await register()
+      let r
+      try {
+        r = await crmJson('/api/synapse-browser/agent/checkin', (await report()).body, deviceAuth())
+      } catch (e) {
+        if (e.code !== 'unknown_device') throw e
+        // Removed in the CRM (or its record was lost): listed again as a new PC to approve.
+        updateConfig((c) => { delete c.deviceId; delete c.secretEnc; delete c.secretPlain })
+        await register()
+        r = await crmJson('/api/synapse-browser/agent/checkin', (await report()).body, deviceAuth())
+      }
+      const wasPending = crm.status === 'pending'
+      crm.status = r.approved ? 'ok' : 'pending'
+      crm.message = ''
+      crm.lastContact = Date.now()
+      crm.pollMs = Math.min(Math.max((Number(r.pollSeconds) || 15) * 1000, 5000), 120000)
+
+      let newKey = false
+      if (r.authKey && r.keyId) {
+        updateConfig((c) => { c.authKeyEnc = seal(r.authKey); c.keyId = r.keyId })
+        newKey = true
+      }
+      const config = readConfig()
+      if (r.configId && r.configId !== config.configId) {
+        updateConfig((c) => { c.managed = r.config; c.configId = r.configId })
+        await applyManaged()
+      } else if ((config.applyError && Date.now() - crm.lastApply > RETRY_APPLY_MS) || (newKey && config.applyError)) {
+        await applyManaged()
+      } else if (wasPending !== (crm.status === 'pending') && tunnel.mode === 'direct') {
+        setMode('direct', crmDirectMessage())
+      }
+      handleRelease(r.release).catch(() => {})
+    } catch (e) {
+      crm.status = e.status === 401 || e.status === 403 ? 'error' : 'offline'
+      crm.message = e.message
+    } finally {
+      crm.busy = false
+      sendState()
+    }
+  }
+
+  function scheduleCheckIn (ms) {
+    clearTimeout(crm.timer)
+    crm.timer = setTimeout(async () => {
+      await checkIn().catch(() => {})
+      if (!tApp.isQuitting) scheduleCheckIn(crm.pollMs)
+    }, ms)
+  }
+
+  // --- updates (Windows, installed with the Setup.exe) ---
+  const updateExe = () => tPath.resolve(process.execPath, '..', '..', 'Update.exe')
+  const canSelfUpdate = () => process.platform === 'win32' && tApp.isPackaged && tFs.existsSync(updateExe())
+
+  function clearUpdates (keep) {
+    try {
+      for (const name of tFs.readdirSync(updateDir())) {
+        if (tPath.join(updateDir(), name) !== keep) tFs.rmSync(tPath.join(updateDir(), name), { force: true })
+      }
+    } catch (e) {}
+  }
+
+  async function handleRelease (release) {
+    if (!release || !canSelfUpdate() || compareVersions(release.version, tApp.getVersion()) <= 0) return
+    if (updater.state === 'downloading' || updater.state === 'installing') return
+    if (updater.state === 'ready' && updater.version === release.version) return askToRestart()
+    if (updater.state === 'failed' && updater.version === release.version && Date.now() - updater.failedAt < RETRY_DOWNLOAD_MS) return
+    await download(release)
+  }
+
+  // The installer from the CRM, checked against the size and sha512 the CRM gave at check-in.
+  async function download (release) {
+    Object.assign(updater, { state: 'downloading', version: release.version, error: '', file: '' })
+    sendState()
+    tFs.mkdirSync(updateDir(), { recursive: true })
+    const file = tPath.join(updateDir(), 'Synapse-Labs-Browser-' + release.version.replace(/[^0-9A-Za-z.-]/g, '') + '-Setup.exe')
+    const part = file + '.part'
+    let handle = null
+    try {
+      const res = await crmFetch('/api/synapse-browser/agent/installer', { headers: { Authorization: deviceAuth() }, timeout: 30 * 60 * 1000 })
+      if (!res.ok || !res.body) throw new Error('The CRM answered ' + res.status + '.')
+      const hash = tCrypto.createHash('sha512')
+      let size = 0
+      handle = await tFs.promises.open(part, 'w')
+      for await (const chunk of res.body) {
+        const buf = Buffer.from(chunk)
+        hash.update(buf)
+        size += buf.length
+        await handle.write(buf)
+      }
+      await handle.close()
+      handle = null
+      if (size !== release.size || hash.digest('hex') !== release.sha512) throw new Error('The download does not match the installer in the CRM. It is tried again later.')
+      tFs.renameSync(part, file)
+      clearUpdates(file)
+      Object.assign(updater, { state: 'ready', file })
+      sendState()
+      askToRestart()
+    } catch (e) {
+      if (handle) await handle.close().catch(() => {})
+      try { tFs.rmSync(part, { force: true }) } catch (err) {}
+      Object.assign(updater, { state: 'failed', error: e.message, failedAt: Date.now() })
+      sendState()
+    }
+  }
+
+  function askToRestart () {
+    if (updater.state !== 'ready' || Date.now() - updater.asked < ASK_UPDATE_MS) return
+    updater.asked = Date.now()
+    tDialog.showMessageBox({
+      type: 'info',
+      title: 'Synapse Labs Browser',
+      message: 'A new version of Synapse Labs Browser (' + updater.version + ') is ready.',
+      detail: 'Restart now to update: the browser closes and opens again by itself in about a minute.\n\nIf you choose Later, the update is installed when you close the browser.',
+      buttons: ['Restart now', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
+    }).then(({ response }) => { if (response === 0) installUpdate(false) }).catch(() => {})
+  }
+
+  // Runs the Setup.exe (it replaces this version and, unless silent, opens the new one) and closes.
+  function installUpdate (silent) {
+    if (updater.state !== 'ready' || !tFs.existsSync(updater.file)) return false
+    updater.state = 'installing'
+    try {
+      tSpawn(updater.file, silent ? ['--silent'] : [], { detached: true, stdio: 'ignore' }).unref()
+    } catch (e) {
+      Object.assign(updater, { state: 'failed', error: e.message, failedAt: Date.now() })
+      return false
+    }
+    if (!silent) tApp.quit()
+    return true
+  }
+
+  // --- Network window ---
   function publicState () {
     const config = readConfig()
+    const managed = config.managed || {}
     return {
       mode: tunnel.mode,
       message: tunnel.message,
-      hasAdmin: Boolean(config.admin),
-      enabled: Boolean(config.enabled),
-      exitNode: config.exitNode || '',
-      followAdmin: config.followAdmin !== false,
+      enabled: Boolean(managed.enabled),
       using: tunnel.desired ? tunnel.desired.label : '',
-      hostname: config.hostname || defaultHostname(),
-      hasAuthKey: Boolean(config.authKeyEnc),
-      hasApiToken: Boolean(config.apiTokenEnc)
+      hostname: HOSTNAME.test(String(managed.hostname || '')) ? managed.hostname : defaultHostname(),
+      pcName: tOs.hostname(),
+      version: tApp.getVersion(),
+      crm: { status: crm.status, message: crm.message, lastContact: crm.lastContact, url: config.crmUrl || '' },
+      applyError: config.applyError || '',
+      update: { state: updater.state, version: updater.version, error: updater.error }
     }
-  }
-
-  // --- Office control: the Tailscale API, used only from the admin's PC ---
-  // Called with Node's own fetch, so it works even while this PC's browsing is stopped.
-  async function tsApi (method, path, body) {
-    const token = unseal(readConfig().apiTokenEnc)
-    if (!token) throw new Error('Save a Tailscale API access token first.')
-    let res
-    try {
-      res = await fetch(TS_API + path, {
-        method,
-        headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}),
-        body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(20000)
-      })
-    } catch (e) {
-      throw new Error('Could not reach Tailscale. Check this PC\'s internet.')
-    }
-    const text = await res.text()
-    if (!res.ok) {
-      let detail = ''
-      try { detail = JSON.parse(text).message || '' } catch (e) {}
-      if (res.status === 401) throw new Error('Tailscale did not accept the API access token (wrong or expired). Create a new one and save it.')
-      if (res.status === 403) throw new Error('This API access token is not allowed to do that' + (detail ? ': ' + detail : '.'))
-      if (/tag/i.test(detail)) throw new Error('Tailscale refused the tags: ' + detail + ' Check that ' + EXIT_TAG + ' and ' + ACTIVE_TAG + ' are in tagOwners in the access rules.')
-      throw new Error('Tailscale said: ' + (detail || 'HTTP ' + res.status))
-    }
-    return text ? JSON.parse(text) : {}
-  }
-
-  async function officeDevices () {
-    const data = await tsApi('GET', '/tailnet/-/devices?fields=all')
-    return Array.isArray(data.devices) ? data.devices : []
   }
 
   function sendState () {
@@ -486,10 +680,10 @@
       return
     }
     tunnel.window = new TWindow({
-      width: 520,
-      height: 720,
-      minWidth: 460,
-      minHeight: 480,
+      width: 480,
+      height: 560,
+      minWidth: 420,
+      minHeight: 420,
       maximizable: false,
       title: 'Network - Synapse Labs Browser',
       autoHideMenuBar: true,
@@ -504,105 +698,24 @@
     tunnel.window.on('closed', () => { tunnel.window = null })
   }
 
-  // --- what the Network window can do ---
-  function guardTries () {
-    if (tunnel.failures.until > Date.now()) throw new Error('Too many wrong passwords. Wait a minute.')
-  }
-
+  // What the Network window can do: everything else is set in the CRM.
   const handlers = {
     get: () => publicState(),
-    retry: async () => { await sync(); return publicState() },
-    // First time only: the admin password.
-    createAdmin: async ({ password }) => {
-      const config = readConfig()
-      if (config.admin) throw new Error('The admin password is already set.')
-      if (String(password || '').length < 8) throw new Error('Use at least 8 characters.')
-      config.admin = hashPassword(password)
-      writeConfig(config)
-      return { state: publicState(), ticket: newTicket() }
-    },
-    unlock: async ({ password }) => {
-      guardTries()
-      if (!passwordMatches(password, readConfig().admin)) {
-        tunnel.failures.count++
-        if (tunnel.failures.count >= 5) { tunnel.failures = { count: 0, until: Date.now() + 60000 } }
-        throw new Error('Wrong admin password.')
-      }
-      tunnel.failures.count = 0
-      return { ticket: newTicket() }
-    },
-    save: async ({ ticket, enabled, followAdmin, exitNode, hostname, authKey, clearAuthKey }) => {
-      checkTicket(ticket)
-      const config = readConfig()
-      const next = Object.assign({}, config)
-      const node = String(exitNode || '').trim()
-      if (node && !EXIT_NODE.test(node)) throw new Error('The American PC must be its Tailscale name or its 100.x.x.x address.')
-      next.exitNode = node
-      const host = String(hostname || '').trim().toLowerCase()
-      if (host && !HOSTNAME.test(host)) throw new Error('The PC name on Tailscale may only use a-z, 0-9 and -.')
-      next.hostname = host
-      const key = String(authKey || '').trim()
-      let newKey = false
-      if (key) {
-        if (!key.startsWith('tskey-')) throw new Error('A Tailscale auth key starts with "tskey-".')
-        next.authKeyEnc = seal(key)
-        newKey = true
-      }
-      if (clearAuthKey) next.authKeyEnc = ''
-      next.enabled = Boolean(enabled)
-      next.followAdmin = followAdmin !== false
-      if (next.enabled && !next.exitNode && !next.followAdmin) throw new Error('Type the American PC, or tick "Follow the admin\'s choice", before turning it on.')
-      if (next.enabled && !next.authKeyEnc && !config.enabled) throw new Error('Add the Tailscale auth key before turning it on.')
-      writeConfig(next)
-      // A new key: sign in again with it.
-      if (newKey && tunnel.child) await ts(['logout'], 20000)
+    retry: async () => {
       await sync()
-      return { state: publicState() }
+      await checkIn()
+      return publicState()
     },
-    changePassword: async ({ ticket, password }) => {
-      checkTicket(ticket)
-      if (String(password || '').length < 8) throw new Error('Use at least 8 characters.')
-      const config = readConfig()
-      config.admin = hashPassword(password)
-      writeConfig(config)
-      tunnel.tickets.clear()
-      return { ticket: newTicket() }
-    },
-    // Office control (admin's PC only).
-    saveApiToken: async ({ ticket, token, clear }) => {
-      checkTicket(ticket)
-      const config = readConfig()
-      if (clear) {
-        config.apiTokenEnc = ''
-      } else {
-        const value = String(token || '').trim()
-        if (!value.startsWith('tskey-api-')) throw new Error('A Tailscale API access token starts with "tskey-api-".')
-        config.apiTokenEnc = seal(value)
-      }
-      writeConfig(config)
-      return { state: publicState() }
-    },
-    officeList: async ({ ticket }) => {
-      checkTicket(ticket)
-      return { office: officeView(await officeDevices()) }
-    },
-    officeAssign: async ({ ticket, nodeId }) => {
-      checkTicket(ticket)
-      if (!NODE_ID.test(String(nodeId || ''))) throw new Error('Unknown American PC.')
-      const changes = assignTags(await officeDevices(), nodeId)
-      // The new PC first, so there is never a moment with no American PC chosen.
-      for (const change of changes) {
-        await tsApi('POST', '/device/' + change.nodeId + '/tags', { tags: change.tags })
-      }
-      setTimeout(() => checkTunnel().catch(() => {}), 3000)
-      return { office: officeView(await officeDevices()) }
+    installUpdate: async () => {
+      if (!installUpdate(false)) throw new Error('The update is not ready yet.')
+      return publicState()
     }
   }
 
   tIpc.handle('synapse-network', async (e, action, payload) => {
     if (!tunnel.window || e.sender !== tunnel.window.webContents) return { ok: false, message: 'Not allowed.' }
     try {
-      if (!handlers[action]) throw new Error('Unknown action.')
+      if (!Object.prototype.hasOwnProperty.call(handlers, action)) throw new Error('Unknown action.')
       return Object.assign({ ok: true }, await handlers[action](payload || {}))
     } catch (err) {
       return { ok: false, message: err.message }
@@ -610,19 +723,31 @@
   })
 
   // A PC that is turned on starts blocked until the tunnel is up (decided before any page loads).
-  try { if (readConfig().enabled) tunnel.mode = 'connecting' } catch (e) {}
+  try { if ((readConfig().managed || {}).enabled) tunnel.mode = 'connecting' } catch (e) {}
+
+  // Not while Squirrel runs the app for a moment during install / update / uninstall, and not in a
+  // second copy that only hands over to the first.
+  const isMainCopy = () => (typeof isInstallerRunning === 'undefined' || !isInstallerRunning) && (typeof isFirstInstance === 'undefined' || isFirstInstance)
 
   tApp.on('ready', () => {
     tunnel.sessions.add(tSession.defaultSession)
     applyProxy()
+    if (!isMainCopy()) return
+    // An update that was installed: its download is no longer needed.
+    clearUpdates('')
+    crm.started = true
     sync().catch(() => {})
     tunnel.timer = setInterval(() => checkTunnel().catch(() => {}), POLL_MS)
+    scheduleCheckIn(2000)
   })
 
   tApp.on('before-quit', () => {
     tApp.isQuitting = true
     clearInterval(tunnel.timer)
+    clearTimeout(crm.timer)
     stopDaemon()
+    // Agent chose Later: the update is installed now, without opening the browser again.
+    if (updater.state === 'ready') installUpdate(true)
   })
 
   global.synapseTunnel = { showWindow, state: publicState, sync }

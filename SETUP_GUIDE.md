@@ -1,95 +1,89 @@
 # Synapse Labs Browser — Setup Guide
 
-This guide is for the administrators who install Synapse Labs Browser on the agents' PCs and set up
-its network. It covers installation, the admin password, Tailscale, and day-to-day support.
+This guide is for the managers who install Synapse Labs Browser on the office PCs and run its
+network from the CRM. It covers the one-time Tailscale set-up, the CRM page, installing, updates and
+day-to-day support.
 
 ---
 
 ## 1. What the browser does
 
-Synapse Labs Browser is a desktop web browser for Windows. Google is its search engine.
+Synapse Labs Browser is a desktop web browser for Windows, used on the office's own PCs. Google is
+its search engine.
 
 It can send **all of its browsing through an American PC** using Tailscale. Provider websites then
-see an American internet connection. Agents no longer need a remote desktop session to an American
-PC to open them.
+see an American internet connection, so agents no longer need a remote desktop session to an
+American PC to open them.
 
 - Only the browser's traffic goes through the American PC. Calls, the dialer and every other
-  program on the agent's PC keep using the normal internet.
-- Tailscale runs **inside the browser**. You do not install Tailscale on the agents' PCs, and the
+  program on the PC keep using the normal internet.
+- Tailscale runs **inside the browser**. You do not install Tailscale on the office PCs, and the
   agents do not need administrator rights.
+- **Everything is set in the CRM**, on the **Synapse Labs Browser** page (Management menu). Nothing
+  is set on the PCs themselves, and there is no password in the browser.
 
-### The three network states
+### How the browser and the CRM work together
 
-| State shown in the Network window | What it means |
+- Every browser checks in with the CRM every 15 seconds. It reports the PC's name, its version and
+  its network state, and is told how its network must be set up.
+- A newly installed browser appears on the CRM page as **Waiting for approval**. Until a manager
+  approves it, it uses the PC's normal internet and gets no Tailscale key.
+- The last settings from the CRM are kept on the PC, so the browser keeps working the same way while
+  the CRM cannot be reached.
+
+### The network states (shown in the browser's Network window and on the CRM page)
+
+| State | What it means |
 |---|---|
-| **Normal internet** (grey) | The network is not set up on this PC, or the admin turned it off. The browser uses the PC's own internet. |
-| **Through the American PC** (green) | Every website goes through the American PC. |
-| **Connecting…** (amber) / **Browsing is stopped** (red) | The network is turned on but not connected yet. Websites do not open. The browser **never** falls back to the PC's own internet while it is turned on. |
+| **Normal internet** | The network is turned off for this PC in the CRM, or the PC is not approved yet. |
+| **Through the American PC** | Every website goes through the American PC. |
+| **Connecting…** / **Browsing stopped** | The network is turned on but not connected. Websites do not open. The browser **never** falls back to the PC's own internet while it is turned on. |
 
-When browsing is stopped, the Network window opens by itself and explains why.
+When browsing is stopped, the Network window opens by itself and explains why. Agents can open it
+any time from the menu: **Help → Network…**
 
 ---
 
 ## 2. Requirements
 
-- Windows 10 or 11, 64-bit (x64).
-- A Tailscale account (free or paid) for the company, with access to its admin console at
+- Windows 10 or 11, 64-bit (x64), on each office PC.
+- A Tailscale account for the company, with access to its admin console at
   <https://login.tailscale.com/admin>.
-- One American PC (or US server) that stays on during working hours, with Tailscale installed. This
-  is the **exit node**: every agent's browser goes out to the internet through it.
+- At least one American PC (or US server) that stays on during working hours, with Tailscale
+  installed. This is the **exit node**: the browsers go out to the internet through it.
+- A CRM account with access to the **Synapse Labs Browser** page: Managers, Admins and Super Admins
+  have it. Anyone else can be given the permission **synapse_browser.manage** (Manager Portal →
+  Edit User), and it can be banned on a single manager.
 
 ---
 
-## 3. Installing the browser
+## 3. Tailscale: one-time set-up
 
-1. Run `Synapse-Labs-Browser-<version>-Setup.exe` on the agent's PC. No administrator rights are
-   needed. It installs for the signed-in Windows user (into `%LOCALAPPDATA%\synapse_labs_browser`),
-   adds a desktop shortcut and a Start menu shortcut (in the **Synapse Labs** folder), and opens the
-   browser. To remove it: Windows Settings → Apps → **Synapse Labs Browser** → Uninstall.
-2. Open **Synapse Labs Browser**.
-
-After the install the browser uses the normal internet until an admin sets up the network
-(section 5).
-
----
-
-## 4. Tailscale: one-time setup (admin)
-
-Do this once for the whole company.
-
-### 4.1 Set up the American PC as the exit node
+### 3.1 Set up the American PC as an exit node
 
 1. On the American PC, install Tailscale from <https://tailscale.com/download> and sign in to the
    company's Tailscale account.
 2. Turn it into an exit node:
-   - **Windows:** click the Tailscale icon in the system tray → **Exit node** → **Run exit node**.
+   - **Windows:** Tailscale icon in the system tray → **Exit node** → **Run exit node**.
    - **Linux:** `sudo tailscale set --advertise-exit-node`
    - **Mac:** Tailscale menu → **Exit Nodes** → **Run as Exit Node**.
-3. In the Tailscale admin console, open **Machines**, find the American PC, and click **⋯** →
+3. In the Tailscale admin console, open **Machines**, find the American PC, click **⋯** →
    **Edit route settings…** → tick **Use as exit node** → **Save**.
 4. On the same machine's menu choose **Disable key expiry**, so it never drops off the network.
-5. Note its **Tailscale name** (for example `us-office-pc`) or its **100.x.x.x address**. With
-   Office control (section 4.4) you choose it once for every browser; without it, each agent PC
-   needs this value.
-6. Keep this PC on, awake (turn off sleep) and connected during working hours. If it goes offline,
-   the agents' browsers stop until it is back.
+5. Keep this PC on, awake (sleep turned off) and connected during working hours.
 
-### 4.2 Allow the browsers to use the exit node (access rules)
+Set up a second American PC the same way if you can: when a website blocks one address, you move
+every browser to the other one with one click in the CRM (section 6.1).
 
-In the admin console go to **Access controls** and make sure the policy:
+### 3.2 Access rules
 
-- defines a tag for the browsers, and
-- lets that tag use the internet through the exit node.
-
-Example (add these parts to your existing policy). The two `synapse-exit` tags are used by Office
-control (section 4.4); `autogroup:admin` means every admin of your Tailscale account may set them.
+In the admin console go to **Access controls** and add a tag for the browsers that may use the
+internet through the exit node:
 
 ```json
 {
   "tagOwners": {
-    "tag:synapse-browser": ["autogroup:admin"],
-    "tag:synapse-exit": ["autogroup:admin"],
-    "tag:synapse-exit-active": ["autogroup:admin"]
+    "tag:synapse-browser": ["autogroup:admin"]
   },
   "acls": [
     { "action": "accept", "src": ["tag:synapse-browser"], "dst": ["autogroup:internet:*"] }
@@ -98,190 +92,163 @@ control (section 4.4); `autogroup:admin` means every admin of your Tailscale acc
 ```
 
 With only this rule, the browsers can reach the internet through the exit node but cannot reach
-other machines on your Tailscale network. That is the safest set-up. If your policy is still the
-default "allow all", the browsers will work without changes, but adding the rule above is
-recommended.
+other machines on your Tailscale network. If your policy is still the default "allow all", the
+browsers work without changes, but adding the rule is recommended.
 
-### 4.3 Create the auth key the browsers sign in with
+### 3.3 Create the auth key
 
-1. In the admin console go to **Settings** → **Keys** → **Generate auth key…**
+1. In the admin console: **Settings** → **Keys** → **Generate auth key…**
 2. Choose:
-   - **Reusable:** on, so one key works on every agent PC.
-   - **Expiration:** up to 90 days (Tailscale's limit).
-   - **Ephemeral:** off. A PC that is turned off then keeps its place and reconnects by itself.
+   - **Reusable:** on (one key for every office PC).
+   - **Expiration:** up to 90 days.
+   - **Ephemeral:** off (a PC that is turned off keeps its place and reconnects by itself).
    - **Pre-approved:** on, if device approval is turned on in your Tailscale account.
-   - **Tags:** on → `tag:synapse-browser`. Tagged devices do not expire, so the browsers stay
-     signed in.
-3. Copy the key (it starts with `tskey-auth-`). Tailscale shows it only once. Keep it in your
-   password manager.
+   - **Tags:** on → `tag:synapse-browser` (tagged devices do not expire).
+3. Copy the key (it starts with `tskey-auth-`). Tailscale shows it only once.
 
-> **About key expiry.** The key is only used when a PC signs in to Tailscale for the first time, or
-> again after it was removed. PCs that are already connected keep working after the key expires.
-> Create a new key when the old one expires, and update it on PCs that need to sign in again
-> (section 7.3).
-
-### 4.4 Office control: choose the American PC for every browser at once
-
-Websites sometimes block the American PC's internet address. Office control lets the admin move
-**every browser** to another American PC from one place, without visiting each agent PC.
-
-How it works: the admin marks one American PC with the tag `tag:synapse-exit-active`. Every
-browser that has **Follow the admin's choice** ticked (the default) checks Tailscale every few
-seconds and moves to the marked PC by itself, usually within 10 seconds. No extra server is needed.
-
-**One-time set-up on the admin's PC**
-
-1. Add the three tags to the access rules (section 4.2).
-2. In the admin console go to **Settings** → **Keys** → **Generate access token…** Pick an expiry
-   (1 to 90 days) and copy the token (it starts with `tskey-api-`).
-3. In the browser on **the admin's PC only**: **Help → Network…** → unlock → **Office control** →
-   paste the token → **Save token**. It is kept encrypted on that PC. Agent PCs do not need it.
-
-**Every time an address is blocked**
-
-1. Have another American PC ready: Tailscale installed, **Run exit node** on, and **Use as exit
-   node** approved (section 4.1). A new PC waiting for approval is listed under Office control.
-2. **Help → Network…** → unlock → **Office control** → **Refresh list**. Each American PC shows
-   whether it is online and the public internet address websites see.
-3. Click **Use for all browsers** next to the new one. It now shows **Used by all browsers**, and
-   every following browser moves to it. Pages that were open reconnect through the new PC.
-
-Without the browser, the same can be done in the Tailscale admin console: **Machines** → the new
-American PC → **⋯** → **Edit ACL tags…** → add `tag:synapse-exit-active`, then remove it from the
-old one.
-
-> **Note.** Marking a PC with a tag makes the tag its owner in Tailscale (its key expiry is turned
-> off). That is expected for American PCs. The access token expires after the days you chose:
-> create a new one and save it again when Office control says the token was not accepted.
+> The key is used only when a PC signs in to Tailscale for the first time, or again after it was
+> removed. PCs already connected keep working after the key expires. Create a new key when the old
+> one expires and save it in the CRM (section 6.3).
 
 ---
 
-## 5. Setting up each agent PC (admin)
+## 4. The CRM page: first time
 
-1. Open Synapse Labs Browser.
-2. Open the menu (the **⋮** button at the top left, just right of the red/yellow/green window buttons, or press **Alt** on the keyboard) → **Help** → **Network…**
-3. **First time on this PC: create the admin password.**
-   - At least 8 characters. Type it twice and click **Create password**.
-   - Only someone who knows this password can change the network settings on this PC. Agents can
-     see the status, but cannot turn the network off or change it.
-   - Use the same admin password on every PC, so your team needs to remember only one. Keep it in
-     your password manager. It cannot be shown again.
-4. Fill in the settings:
+Open the CRM → **Management** → **Synapse Labs Browser**.
 
-   | Field | What to put |
-   |---|---|
-   | **Send all browsing through the American PC** | Tick to turn it on. |
-   | **Follow the admin's choice of American PC** | Leave ticked so the PC follows Office control (section 4.4). Untick only to pin this PC to the American PC typed below. |
-   | **American PC (exit node)** | The Tailscale name or 100.x.x.x address from step 4.1.5. Used when the admin has not chosen one in Office control. Can be left empty when Office control is in use. |
-   | **This PC's name on Tailscale** | Filled in from the PC's own name. Change it if you want a clearer name, for example `synapse-floor2-pc14` (only a–z, 0–9 and -). |
-   | **Tailscale auth key** | The `tskey-auth-…` key from step 4.3. |
+1. **Office network → Tailscale key:** paste the auth key from section 3.3 → **Save key**. It is
+   kept encrypted in the CRM and sent only to approved PCs.
+2. **Browser installer → Upload new version:** choose `Synapse-Labs-Browser-<version>-Setup.exe`.
+   The CRM reads the version from the file. The **Copy** button gives the link of the download page
+   (`<CRM address>/download-browser`) for the office PCs. A manager can also upload from that page.
+3. Install the browser on the office PCs (section 5). Each one appears under **Office PCs** as
+   **Waiting for approval** within a minute.
+4. Click **Approve all waiting** (or **Approve** on each PC). Check the PC names first: only office
+   PCs should be on the list.
+5. Once at least one approved PC is on Tailscale, the exit nodes it sees are listed under **Office
+   network**. Click **Configure All**, tick **Send all browsing through the American PC**, choose the
+   exit node, and save.
 
-5. Click **Save**. Within about a minute the status turns green: **Through the American PC**.
-6. Check it: in the browser, search Google for `what is my ip`. The location shown should be the
-   American PC's.
+Within about 15 seconds every approved PC connects. Each PC's **Settings** column shows **Applied**
+when it has done it, or **Failed** with the reason.
 
-The PC now appears under **Machines** in the Tailscale admin console with the name you gave it.
-
-### Later visits
-
-Next time you open **Help → Network…** the settings are locked. Type the admin password and click
-**Unlock**. The unlock lasts 10 minutes. After 5 wrong passwords in a row, the window waits one
-minute before accepting another try.
+> Before any PC is on Tailscale, the exit node list is empty: in **Configure All** choose **Other:
+> type its Tailscale name** and type the American PC's name as shown in the Tailscale admin console.
 
 ---
 
-## 6. Admin access: summary
+## 5. Installing the browser on an office PC
 
-| What | Where the login is |
-|---|---|
-| **Browser network settings** (per PC) | The **admin password** created the first time the Network window is opened on that PC (section 5). There is no default password and no user account in the browser. |
-| **Tailscale** (exit node, keys, machines, access rules) | The company's Tailscale admin console account at <https://login.tailscale.com/admin>. |
-| **Agents** | Agents use the browser normally. They do not need any password for it and cannot change the network. |
+1. On the office PC, open `<CRM address>/download-browser` (no CRM sign-in needed), click
+   **Download for Windows** and run
+   `Synapse-Labs-Browser-<version>-Setup.exe`. No administrator rights are needed: it installs for
+   the signed-in Windows user, adds a desktop shortcut and a Start menu shortcut (folder **Synapse
+   Labs**), and opens the browser.
+2. That is all on the PC. Approve it in the CRM (section 4, step 4).
 
-To change the admin password on a PC: **Help → Network…** → unlock → **Change admin password**.
+If several Windows users use the same PC, each user's browser is listed separately (the **Windows
+user** is shown under the PC name).
+
+To remove the browser from a PC: Windows Settings → Apps → **Synapse Labs Browser** → Uninstall,
+then **Remove** the PC on the CRM page.
 
 ---
 
-## 7. Everyday tasks
+## 6. Everyday tasks (all on the CRM page)
 
-### 7.1 Turn the American PC routing off on one PC
+### 6.1 Move every PC to another American PC (for example, a website blocks the address)
 
-Network window → unlock → untick **Send all browsing through the American PC** → **Save**. The PC
-goes back to the normal internet and the browser's Tailscale stops.
+**Configure All** → choose the new exit node → keep **Put every PC back on these settings** ticked
+→ **Save**. Every PC moves within about 15 seconds; pages that were open reconnect through the new
+exit node. The exit node list shows each one as Online or Offline and how many PCs use it.
 
-### 7.2 Move all PCs to a different American PC (for example, the address is blocked)
+### 6.2 One PC differently
 
-1. Set up the new exit node (section 4.1).
-2. On the admin's PC: Network window → unlock → **Office control** → **Use for all browsers** next
-   to the new PC (section 4.4). All PCs that follow the admin move by themselves.
-3. Only PCs where **Follow the admin's choice** is unticked need to be changed by hand: Network
-   window → unlock → change **American PC (exit node)** → **Save**.
+**Configure** on that PC's row:
 
-### 7.3 Replace the auth key (expired or leaked)
+- **Network:** Follow the office, On, or Off (this PC's normal internet).
+- **Exit node:** Follow the office, or a different one for this PC.
+- **Name on Tailscale:** empty means `synapse-<PC name>`.
 
-1. Create a new key (section 4.3). If the old key leaked, revoke it in the admin console
+Anything left on **Follow the office** changes with Configure All. **Configure All** with **Put
+every PC back on these settings** ticked removes each PC's own network and exit node choice (their
+names on Tailscale stay).
+
+### 6.3 Replace the auth key (expired or leaked)
+
+1. Create a new key (section 3.3). If the old key leaked, revoke it in the admin console
    (**Settings → Keys**).
-2. On each PC that needs it: Network window → unlock → paste the new key in **Tailscale auth key**
-   → **Save**. The PC signs in again with the new key. Leaving the field empty keeps the saved key.
+2. CRM page → **Tailscale key** → paste the new key → **Save key**. PCs that need to sign in get it
+   at their next check-in; PCs already on Tailscale stay as they are.
 
-### 7.4 Remove a PC (stolen, retired)
+### 6.4 A PC keeps failing, or was removed in the Tailscale admin console
 
-In the Tailscale admin console → **Machines** → the PC (named as in section 5) → **⋯** →
-**Remove**. That PC's browser stops at once. Because the network was turned on there, it does
-**not** fall back to the normal internet.
+**Configure** on that PC → **Sign in to Tailscale again** (or select several PCs and use the same
+button above the list). The PC signs out of Tailscale and in again with the office key. Browsing
+stops for a few seconds.
 
-### 7.5 Forgot the admin password on a PC
+### 6.5 Remove a PC (stolen, retired)
 
-There is no reset from inside the browser (otherwise an agent could use it to turn the network
-off). On that PC:
+1. CRM page: select the PC → **Remove**.
+2. Tailscale admin console → **Machines** → the PC (its name on Tailscale is shown on the CRM page)
+   → **⋯** → **Remove**. That PC's browser stops at once (it does not fall back to the normal
+   internet).
 
-1. Close Synapse Labs Browser.
-2. Delete this folder: `%APPDATA%\Synapse Labs Browser\synapse-network`
-   (paste the path in the File Explorer address bar).
-3. Open the browser and set the PC up again (section 5). In the Tailscale admin console, remove
-   the PC's old entry under **Machines** if it is still there.
+If the browser is still installed on a removed PC, it comes back on the CRM page as a new PC waiting
+for approval.
 
----
+### 6.6 Release a new version of the browser
 
-## 8. Troubleshooting
-
-| Message in the Network window | What to do |
-|---|---|
-| *No American PC is chosen yet…* | Choose one in Office control (section 4.4), or type one in **American PC (exit node)** on this PC. |
-| *Moving to the American PC …* | The admin chose another American PC; the browser switches within a few seconds. |
-| Office control: *Tailscale did not accept the API access token* | The token is wrong or expired. Create a new one (section 4.4) and save it. |
-| Office control: *Tailscale refused the tags* | The tags are missing from the access rules. Add them (section 4.2). |
-| *The American PC (…) is offline.* | Turn on the American PC, check it has internet and that Tailscale is running and signed in there. Then press **Try again**. |
-| *The American PC (…) is not working as an exit node…* | On the American PC turn on **Run exit node**, and approve **Use as exit node** in the admin console (section 4.1). Check that the name or address in the Network window is exactly right. |
-| *Tailscale signed this PC out. The admin has to add a new auth key.* | The PC was removed from Tailscale, or its sign-in expired. Add a valid key (section 7.3). |
-| *The admin has to add a Tailscale auth key.* | No key is saved on this PC. Add one (section 5). |
-| *Could not sign in to Tailscale* / an error mentioning the key | The key is wrong, expired or revoked. Create a new key (section 4.3) and save it. |
-| *The network files are missing from this installation.* | Reinstall Synapse Labs Browser. |
-| Status is green but a website still says you are outside the US | Check the American PC's own internet location (open `what is my ip` on that PC). Clear the website's cookies and try again. |
-| Websites open slowly | Everything goes through the American PC's internet connection. Give that PC a fast, stable connection and keep it close to your router (wired is best). |
-
-A technical log of the browser's Tailscale is kept at
-`%APPDATA%\Synapse Labs Browser\synapse-network\tailscaled.log`. It is useful when asking for
-help.
+1. Build the installer with a higher version (section 9).
+2. CRM page → **Browser installer** → **Upload new version** (or **Upload installer** on the
+   download page).
+3. Every browser compares its version with the CRM's when it opens (and every 15 seconds while it
+   runs). A newer one is downloaded in the background, checked, and the agent is asked: **Restart
+   now** or **Later**. With Later, it is installed when the browser is closed (and the question comes
+   back every 2 hours). The **Version** column shows which PCs run the newest version; a version in
+   amber is older.
 
 ---
 
-## 9. Security notes
+## 7. Troubleshooting
 
-- The Tailscale auth key is stored encrypted with the Windows user's own encryption key. It is
-  never shown again after saving.
-- The admin password is stored only as a secure hash.
+| Seen where | Message | What to do |
+|---|---|---|
+| Browser | *Normal internet: this PC is waiting for a manager to approve it in the CRM.* | Approve the PC on the CRM page. |
+| Browser | *No American PC is chosen yet…* | Choose the exit node in **Configure All** (or in **Configure** for this PC). |
+| Browser | *Waiting for the Tailscale key from the CRM.* | Save the Tailscale key on the CRM page (section 6.3). |
+| Browser / CRM | *Could not sign in to Tailscale (…invalid key…)* | The key is wrong, expired or revoked. Save a new key (section 6.3). |
+| Browser | *The American PC (…) is offline.* | Turn on the American PC, check its internet and that Tailscale runs there. Or move every PC to another exit node (section 6.1). |
+| Browser | *The American PC (…) is not working as an exit node…* | On the American PC turn on **Run exit node**, and approve **Use as exit node** in the admin console (section 3.1). |
+| Browser | *The exit node chosen in the CRM is not on Tailscale.* | The exit node was removed or renamed in Tailscale. Choose another one in Configure All. |
+| Browser | *Tailscale signed this PC out…* | Press **Sign in to Tailscale again** for this PC (section 6.4). |
+| Browser (Network window) | CRM: *Cannot reach the CRM right now* | The PC keeps its last settings. Check the PC's internet and that the CRM is up. |
+| CRM | Settings: **Waiting (PC offline)** | The PC is off or the browser is closed. It applies the settings when it is opened. |
+| CRM | Version: *update failed* | Shown with the reason; the browser tries again 10 minutes later. Upload the installer again if it keeps failing. |
+| Browser | *The network files are missing from this installation.* | Reinstall Synapse Labs Browser. |
+
+A technical log of the browser's Tailscale is kept on each PC at
+`%APPDATA%\Synapse Labs Browser\synapse-network\tailscaled.log`.
+
+---
+
+## 8. Security notes
+
+- A new PC gets nothing secret until a manager approves it. Check the list before **Approve all
+  waiting**: only office PCs should be on it.
+- The Tailscale auth key is kept encrypted in the CRM and, on each PC, encrypted with the Windows
+  user's own key. It is never shown again after saving.
+- Each browser signs in to the CRM with its own secret, kept the same way. Removing a PC on the CRM
+  page ends its access.
 - While the network is turned on, the browser cannot reach the internet except through the American
   PC: no fallback to the PC's own connection, and video calls in the browser (WebRTC) cannot reveal
   the PC's own address.
-- The browser does not send usage statistics anywhere.
-- Anyone with full access to a Windows account can uninstall programs or delete files. The admin
-  password protects the browser's settings, not the whole PC. Use standard (non-administrator)
-  Windows accounts for agents.
+- Updates are checked against the size and SHA-512 the CRM gives before they are run.
+- Use standard (non-administrator) Windows accounts for agents.
 
 ---
 
-## 10. For developers: building the browser
+## 9. For developers: building the browser
 
 Requirements: Windows 10/11 x64, Node.js 20 or newer, Git.
 
@@ -291,13 +258,19 @@ npm run build               # builds the browser
 npm run startElectron       # runs it (development profile: "Synapse Labs Browser-development")
 npm run fetchTailscale      # puts Tailscale's programs in tailscale/win32-x64 (checksum-checked)
 npm run buildWindows        # builds the installer in dist/app/
+node scripts/testExitChoice.js   # checks the exit node choice and version comparison
 ```
 
-- `npm run buildWindows` also runs the Tailscale step, so a fresh checkout can build the installer
-  in one command. The Tailscale programs are downloaded from <https://pkgs.tailscale.com> (official
-  and signed) and are not kept in Git. To use another Tailscale version:
-  `node scripts/fetchTailscale.js <version>`.
-- The installer is `dist/app/Synapse-Labs-Browser-<version>-Setup.exe`. A portable zip is made next
-  to it.
-- The network code is in `main/synapseTunnel.js` (Tailscale and proxy) and `pages/network/`
-  (the Network window).
+- **Before each release raise `version` in `package.json`.** The CRM accepts only an installer newer
+  than the last one, and the browsers update only to a newer version.
+- The installer is `dist/app/Synapse-Labs-Browser-<version>-Setup.exe` (upload this one, not the
+  program in `dist/app/win-unpacked`). A portable zip is made next to it.
+- The CRM addresses are in `package.json` → `synapseCrm.urls`. The browser tries them in order and
+  remembers the one that answered, so a move to a new address only needs the new address in the
+  list (in a version released before the move). For testing, the environment variable
+  `SYNAPSE_CRM_URL` replaces the list.
+- Self-update works only in an installed copy (from the Setup.exe), not with `npm run startElectron`.
+- The network code is in `main/synapseTunnel.js` (CRM check-in, Tailscale, proxy, updates) and
+  `pages/network/` (the Network window). The CRM side is in the CRM backend under
+  `lib/modules/synapseBrowser/` and `app/api/synapse-browser/`, and the page in the CRM frontend
+  under `src/modules/synapseBrowser/`.
