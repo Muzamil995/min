@@ -425,6 +425,12 @@ function buildAppMenu (options = {}) {
             global.synapseTunnel && global.synapseTunnel.showWindow()
           }
         },
+        {
+          label: 'Sign out of the browser',
+          click: function () {
+            global.synapseLogin && global.synapseLogin.signOut()
+          }
+        },
         ...(process.platform !== 'darwin' ? [{ type: 'separator' }] : []),
         ...(process.platform !== 'darwin' ? [{
           label: l('appMenuAbout').replace('%n', app.name),

@@ -15,6 +15,8 @@ const modules = [
   // Synapse Labs Browser network (Tailscale): right after main.js (which sets the profile folder),
   // before any window or session is made.
   'main/synapseTunnel.js',
+  // Sign-in with the CRM account before any browser window opens (uses the tunnel's CRM connection).
+  'main/synapseLogin.js',
   'main/minInternalProtocol.js',
   'main/filtering.js',
   'main/viewManager.js',
