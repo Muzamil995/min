@@ -43,6 +43,7 @@
   const BLOCKED_PROXY = { proxyRules: 'socks5://127.0.0.1:9', proxyBypassRules: '<-loopback>' }
   const HOSTNAME = /^[a-z0-9][a-z0-9-]{0,62}$/
   const SET_RETRY_MS = 15000
+  const HEAL_MS = 20000
 
   const dataDir = () => tPath.join(tApp.getPath('userData'), 'synapse-network')
   const configFile = () => tPath.join(dataDir(), 'config.json')
@@ -50,8 +51,12 @@
   const updateDir = () => tPath.join(dataDir(), 'update')
   const binDir = tPath.join(__dirname, 'tailscale', process.platform + '-' + process.arch)
   const exe = (name) => tPath.join(binDir, name + (process.platform === 'win32' ? '.exe' : ''))
+  // Windows: one pipe per copy of the browser (its own data folder), not one per Windows user: with a
+  // shared name a second copy on the same PC (a test or development copy) talked to the first copy's
+  // Tailscale and took its connection over.
   const socketPath = () => process.platform === 'win32'
-    ? '\\\\.\\pipe\\synapse-browser-' + String(tOs.userInfo().username || 'user').replace(/[^A-Za-z0-9_-]/g, '')
+    ? '\\\\.\\pipe\\synapse-browser-' + String(tOs.userInfo().username || 'user').replace(/[^A-Za-z0-9_-]/g, '') + '-' +
+      tCrypto.createHash('sha256').update(dataDir().toLowerCase()).digest('hex').slice(0, 10)
     : tPath.join(tsStateDir(), 'tailscaled.sock')
   const defaultHostname = () => ('synapse-' + tOs.hostname().toLowerCase().replace(/[^a-z0-9-]+/g, '-')).slice(0, 63).replace(/-+$/, '')
 
@@ -67,6 +72,7 @@
     busy: false,
     desired: null, // the American PC this browser should use right now (see desiredExit)
     lastSet: 0,
+    lastHeal: 0,
     exitError: ''
   }
 
@@ -263,7 +269,7 @@
     tunnel.child = child
     child.on('exit', () => {
       if (tunnel.child === child) tunnel.child = null
-      if (tunnel.mode !== 'direct' && !tApp.isQuitting) setMode('blocked', 'The network stopped. Press Try again.')
+      if (tunnel.mode !== 'direct' && !tApp.isQuitting) setMode('blocked', 'The network stopped. It starts again by itself in a few seconds.')
     })
     for (let i = 0; i < 40; i++) {
       if (await tsStatus()) return
@@ -281,6 +287,11 @@
   }
 
   const lastLine = (r, fallback) => (r.stderr || r.stdout).trim().split('\n').pop() || fallback
+
+  // Windows: without Unattended Mode tailscaled ties itself to the user of the client that talks to
+  // it, and every new `tailscale` call ("client connected ...: disconnecting Tailscale") signs it out
+  // again, so it never stays Running. Unattended keeps it running, also after a restart.
+  const UNATTENDED = process.platform === 'win32' ? ['--unattended'] : []
 
   // Signs in with the office key when needed (or when the CRM asked to sign in again); the American
   // PC is then chosen by chooseExit.
@@ -300,13 +311,13 @@
       const keyFile = tPath.join(dataDir(), 'key.tmp')
       tFs.writeFileSync(keyFile, key, { mode: 0o600 })
       try {
-        const r = await ts(['up', '--reset', '--auth-key=file:' + keyFile, '--hostname=' + hostname, '--exit-node-allow-lan-access=false', '--timeout=60s'], 75000)
+        const r = await ts(['up', '--reset', ...UNATTENDED, '--auth-key=file:' + keyFile, '--hostname=' + hostname, '--exit-node-allow-lan-access=false', '--timeout=60s'], 75000)
         if (!r.ok) throw new Error(lastLine(r, 'Could not sign in to Tailscale.'))
       } finally {
         try { tFs.unlinkSync(keyFile) } catch (e) {}
       }
     } else {
-      const r = await ts(['set', '--hostname=' + hostname, '--exit-node-allow-lan-access=false'], 20000)
+      const r = await ts(['set', ...UNATTENDED, '--hostname=' + hostname, '--exit-node-allow-lan-access=false'], 20000)
       if (!r.ok) throw new Error(lastLine(r, 'Could not update Tailscale.'))
     }
     tunnel.lastSet = 0
@@ -352,6 +363,16 @@
     const config = readConfig()
     const managed = config.managed || {}
     let status = await tsStatus()
+    // Heals itself: Tailscale stopped (its process ended, or it is Stopped / signed out while the
+    // last sign-in worked) -> start it and sign in again, at most every HEAL_MS. The result goes to
+    // the CRM like any apply, so the page shows Failed with the reason instead of an old "Applied".
+    const state = status ? status.BackendState : ''
+    const down = !tunnel.child || !status || state === 'Stopped' || state === 'NoState' || (state === 'NeedsLogin' && !config.applyError)
+    if (managed.enabled && down && Date.now() - tunnel.lastHeal > HEAL_MS) {
+      tunnel.lastHeal = Date.now()
+      await applyManaged()
+      return
+    }
     if (status && status.BackendState === 'Running') {
       tunnel.busy = true
       try {
@@ -379,7 +400,7 @@
   // Applies the settings saved from the CRM. Called at start, when the CRM sends new settings and on
   // Try again. Returns the error that stopped it, or ''.
   async function sync () {
-    if (tunnel.busy) return ''
+    if (tunnel.busy) return null // another apply runs: its result counts, not this one
     tunnel.busy = true
     let error = ''
     try {
@@ -415,6 +436,7 @@
     crm.lastApply = Date.now()
     const configId = readConfig().configId || ''
     const error = await sync()
+    if (error === null) return
     updateConfig((c) => { c.appliedConfigId = configId; c.applyError = error })
   }
 
