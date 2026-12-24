@@ -17,8 +17,6 @@
  *   system's key (safeStorage).
  * - Updates: when the CRM has a newer installer, the browser downloads it, checks its size and
  *   sha512, and asks to restart; if the agent chooses Later it is installed when the browser closes.
- * - Sign-in (main/synapseLogin.js): the check-in carries this PC's sign-in and the CRM says whether it
- *   still holds.
  *
  * main/ files are concatenated into one script, so everything here stays inside this block.
  */
@@ -520,7 +518,6 @@
     return {
       body: Object.assign(identity(), {
         keyId: config.keyId || '',
-        session: global.synapseLogin ? global.synapseLogin.token() : '',
         report: {
           mode: tunnel.mode,
           message: tunnel.message,
@@ -543,16 +540,14 @@
     try {
       if (!readConfig().deviceId) await register()
       let r
-      let sent = await report()
       try {
-        r = await crmJson('/api/synapse-browser/agent/checkin', sent.body, deviceAuth())
+        r = await crmJson('/api/synapse-browser/agent/checkin', (await report()).body, deviceAuth())
       } catch (e) {
         if (e.code !== 'unknown_device') throw e
         // Removed in the CRM (or its record was lost): listed again as a new PC to approve.
         updateConfig((c) => { delete c.deviceId; delete c.secretEnc; delete c.secretPlain })
         await register()
-        sent = await report()
-        r = await crmJson('/api/synapse-browser/agent/checkin', sent.body, deviceAuth())
+        r = await crmJson('/api/synapse-browser/agent/checkin', (await report()).body, deviceAuth())
       }
       const wasPending = crm.status === 'pending'
       crm.status = r.approved ? 'ok' : 'pending'
@@ -575,7 +570,6 @@
         setMode('direct', crmDirectMessage())
       }
       handleRelease(r.release).catch(() => {})
-      if (global.synapseLogin) global.synapseLogin.onCheckIn(r.session, sent.body.session)
     } catch (e) {
       crm.status = e.status === 401 || e.status === 403 ? 'error' : 'offline'
       crm.message = e.message
@@ -761,6 +755,11 @@
     tunnel.sessions.add(tSession.defaultSession)
     applyProxy()
     if (!isMainCopy()) return
+    // The browser no longer has a sign-in: one saved by versions 1.37.0 - 1.37.2 is removed from disk.
+    try {
+      const saved = readConfig()
+      if (saved.login || saved.lastEmail) updateConfig((c) => { delete c.login; delete c.lastEmail })
+    } catch (e) {}
     // An update that was installed: its download is no longer needed.
     clearUpdates('')
     crm.started = true
@@ -778,25 +777,5 @@
     if (updater.state === 'ready') installUpdate(true)
   })
 
-  // A device id + secret for this PC, asked from the CRM when it has none yet.
-  async function ensureDevice () {
-    if (!readConfig().deviceId) await register()
-  }
-
-  // A request to the CRM as this PC. A PC the CRM no longer knows registers again, once.
-  async function crmAsDevice (path, body) {
-    await ensureDevice()
-    try {
-      return await crmJson(path, body, deviceAuth())
-    } catch (e) {
-      if (e.code !== 'unknown_device') throw e
-      updateConfig((c) => { delete c.deviceId; delete c.secretEnc; delete c.secretPlain })
-      await register()
-      return crmJson(path, body, deviceAuth())
-    }
-  }
-
   global.synapseTunnel = { showWindow, state: publicState, sync }
-  // For main/synapseLogin.js.
-  global.synapseCrm = { json: crmJson, asDevice: crmAsDevice, readConfig, updateConfig, seal, unseal, checkInSoon: () => scheduleCheckIn(500), isMainCopy }
 }

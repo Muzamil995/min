@@ -2,7 +2,7 @@
   "name": "synapse-labs-browser",
   "productName": "Synapse Labs Browser",
   "author": "Synapse Labs",
-  "version": "1.37.2",
+  "version": "1.37.3",
   "description": "Synapse Labs Browser",
   "electronVersion": "45.3.2",
   "main": "main.build.js",

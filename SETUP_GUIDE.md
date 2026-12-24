@@ -22,17 +22,6 @@ American PC to open them.
 - **Everything is set in the CRM**, on the **Synapse Labs Browser** page (Management menu). Nothing
   is set on the PCs themselves, and there is no password in the browser.
 
-### Signing in to the browser
-
-Nobody can browse until they sign in to the browser with their CRM account.
-
-- When the browser opens and nobody is signed in on that PC, it shows only a **Sign in** window: the person's CRM email, then the 6-digit code from their email or from an office authenticator, the same as on the CRM login page.
-- A sign-in lasts **7 days** on that PC. Closing and opening the browser keeps it.
-- It is the browser's own sign-in. It does not start or end the person's CRM session, and it does not count as attendance.
-- The CRM page shows who is signed in on each PC, with **Sign out** next to the name. Making an account inactive in the CRM also ends its sign-in. The browser then hides its windows within about 30 seconds and asks to sign in again; after signing in, the windows come back as they were.
-- The person can sign out by hand: menu > Help > **Sign out of the browser**.
-- While the CRM cannot be reached, a sign-in that has not run out keeps working, but nobody new can sign in.
-
 ### How the browser and the CRM work together
 
 - Every browser checks in with the CRM every 15 seconds. It reports the PC's name, its version and
@@ -270,7 +259,6 @@ npm run startElectron       # runs it (development profile: "Synapse Labs Browse
 npm run fetchTailscale      # puts Tailscale's programs in tailscale/win32-x64 (checksum-checked)
 npm run buildWindows        # builds the installer in dist/app/
 node scripts/testExitChoice.js   # checks the exit node choice and version comparison
-node scripts/testLogin.js        # runs the real browser against a stand-in CRM: sign-in and network
 ```
 
 - **Before each release raise `version` in `package.json`.** The CRM accepts only an installer newer
@@ -282,7 +270,6 @@ node scripts/testLogin.js        # runs the real browser against a stand-in CRM:
   list (in a version released before the move). For testing, the environment variable
   `SYNAPSE_CRM_URL` replaces the list.
 - Self-update works only in an installed copy (from the Setup.exe), not with `npm run startElectron`.
-- The sign-in is in `main/synapseLogin.js` and `pages/login/` (the Sign in window).
 - The network code is in `main/synapseTunnel.js` (CRM check-in, Tailscale, proxy, updates) and
   `pages/network/` (the Network window). The CRM side is in the CRM backend under
   `lib/modules/synapseBrowser/` and `app/api/synapse-browser/`, and the page in the CRM frontend

@@ -119,10 +119,6 @@ function sendIPCToWindow (window, action, data) {
     getWindowWebContents(window).send(action, data || {})
   } else {
     var window = createWindow()
-    // nobody is signed in: the sign-in window is shown instead
-    if (!window) {
-      return
-    }
     getWindowWebContents(window).once('did-finish-load', function () {
       getWindowWebContents(window).send(action, data || {})
     })
@@ -162,12 +158,6 @@ function handleCommandLineArguments (argv) {
 }
 
 function createWindow (customArgs = {}) {
-  // Synapse Labs Browser: no browser window until someone signs in with their CRM account
-  if (global.synapseLogin && global.synapseLogin.locked()) {
-    global.synapseLogin.show()
-    return null
-  }
-
   var bounds;
 
   try {
@@ -381,33 +371,21 @@ app.on('ready', function () {
 
   registerBundleProtocol(session.defaultSession)
 
-  function openFirstWindow () {
-    const newWin = createWindow()
-    if (!newWin) {
-      return
+  const newWin = createWindow()
+
+  getWindowWebContents(newWin).on('did-finish-load', function () {
+    // if a URL was passed as a command line argument (probably because Min is set as the default browser on Linux), open it.
+    handleCommandLineArguments(process.argv)
+
+    // there is a URL from an "open-url" event (on Mac)
+    if (global.URLToOpen) {
+      // if there is a previously set URL to open (probably from opening a link on macOS), open it
+      sendIPCToWindow(newWin, 'addTab', {
+        url: global.URLToOpen
+      })
+      global.URLToOpen = null
     }
-
-    getWindowWebContents(newWin).on('did-finish-load', function () {
-      // if a URL was passed as a command line argument (probably because Min is set as the default browser on Linux), open it.
-      handleCommandLineArguments(process.argv)
-
-      // there is a URL from an "open-url" event (on Mac)
-      if (global.URLToOpen) {
-        // if there is a previously set URL to open (probably from opening a link on macOS), open it
-        sendIPCToWindow(newWin, 'addTab', {
-          url: global.URLToOpen
-        })
-        global.URLToOpen = null
-      }
-    })
-  }
-
-  // Synapse Labs Browser: the first window opens once someone is signed in (main/synapseLogin.js)
-  if (global.synapseLogin) {
-    global.synapseLogin.start(openFirstWindow)
-  } else {
-    openFirstWindow()
-  }
+  })
 
   mainMenu = buildAppMenu()
   Menu.setApplicationMenu(mainMenu)
@@ -435,10 +413,6 @@ app.on('continue-activity', function(e, type, userInfo, details) {
 })
 
 app.on('second-instance', function (e, argv, workingDir) {
-  if (global.synapseLogin && global.synapseLogin.locked()) {
-    global.synapseLogin.show()
-    return
-  }
   if (windows.getCurrent()) {
     if (windows.getCurrent().isMinimized()) {
       windows.getCurrent().restore()
