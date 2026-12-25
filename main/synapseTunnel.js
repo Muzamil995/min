@@ -41,6 +41,9 @@
   const BLOCKED_PROXY = { proxyRules: 'socks5://127.0.0.1:9', proxyBypassRules: '<-loopback>' }
   const HOSTNAME = /^[a-z0-9][a-z0-9-]{0,62}$/
   const SET_RETRY_MS = 15000
+  // How long a connected browser rides out a status check that fails or says the American PC is
+  // offline, before it blocks (see settle).
+  const GRACE_MS = 15000
   const HEAL_MS = 20000
 
   const dataDir = () => tPath.join(tApp.getPath('userData'), 'synapse-network')
@@ -71,6 +74,8 @@
     desired: null, // the American PC this browser should use right now (see desiredExit)
     lastSet: 0,
     lastHeal: 0,
+    badSince: 0,
+    silentSince: 0,
     exitError: ''
   }
 
@@ -306,6 +311,9 @@
     if (needsLogin) {
       const key = unseal(config.authKeyEnc)
       if (!key) throw new Error('Waiting for the Tailscale key from the CRM.')
+      // Signing in again (--reset) takes the exit node off until chooseExit sets it: no page may load
+      // meanwhile, it would leave through this PC's own internet.
+      if (tunnel.mode === 'connected') setMode('connecting', 'Signing in to Tailscale again...')
       const keyFile = tPath.join(dataDir(), 'key.tmp')
       tFs.writeFileSync(keyFile, key, { mode: 0o600 })
       try {
@@ -355,6 +363,23 @@
     return true
   }
 
+  // A connected browser is not blocked by one bad check. Blocking cuts every open connection, so a
+  // single status call that timed out on a busy PC, or a moment of "offline", stopped a playing video
+  // ("Something went wrong" on YouTube). Only two cases wait, and in both Tailscale still has the
+  // American PC set, so nothing can leave through this PC's own internet meanwhile: no answer from
+  // Tailscale while its process runs, and the American PC reported offline. Everything else (no exit
+  // node set, signed out, stopped, moving to another American PC) takes effect at once.
+  function settle (mode, message, mayWait) {
+    if (mode === 'connected' || tunnel.mode !== 'connected' || !mayWait) {
+      tunnel.badSince = 0
+      return setMode(mode, message)
+    }
+    if (!tunnel.badSince) tunnel.badSince = Date.now()
+    if (Date.now() - tunnel.badSince < GRACE_MS) return
+    tunnel.badSince = 0
+    setMode(mode, message)
+  }
+
   // Connected only when Tailscale runs and the chosen American PC answers as the exit node.
   async function checkTunnel () {
     if (tunnel.mode === 'direct' || tunnel.busy) return
@@ -365,7 +390,12 @@
     // last sign-in worked) -> start it and sign in again, at most every HEAL_MS. The result goes to
     // the CRM like any apply, so the page shows Failed with the reason instead of an old "Applied".
     const state = status ? status.BackendState : ''
-    const down = !tunnel.child || !status || state === 'Stopped' || state === 'NoState' || (state === 'NeedsLogin' && !config.applyError)
+    // No answer while the process runs: one slow status call on a busy PC is not "stopped". It is
+    // only healed (signed in again) when Tailscale stays silent for GRACE_MS.
+    if (!status && tunnel.child) tunnel.silentSince = tunnel.silentSince || Date.now()
+    else tunnel.silentSince = 0
+    const silent = Boolean(tunnel.silentSince) && Date.now() - tunnel.silentSince < GRACE_MS
+    const down = !tunnel.child || (!status && !silent) || state === 'Stopped' || state === 'NoState' || (state === 'NeedsLogin' && !config.applyError)
     if (managed.enabled && down && Date.now() - tunnel.lastHeal > HEAL_MS) {
       tunnel.lastHeal = Date.now()
       await applyManaged()
@@ -385,14 +415,14 @@
     const name = want ? want.label : ''
     const running = status && status.BackendState === 'Running'
     const onWanted = running && status.ExitNodeStatus && (!want || !want.id || status.ExitNodeStatus.ID === want.id)
-    if (running && !want) setMode('blocked', 'No American PC is chosen yet. A manager has to choose one in the CRM (Synapse Labs Browser page).')
-    else if (onWanted && status.ExitNodeStatus.Online) setMode('connected', 'Connected through the American PC (' + name + ').')
-    else if (running && status.ExitNodeStatus && !onWanted) setMode('connecting', 'Moving to the American PC ' + name + '...')
-    else if (running && !status.ExitNodeStatus) setMode('blocked', 'The American PC (' + name + ') is not working as an exit node. Check it is online and approved as an exit node in Tailscale.' + (tunnel.exitError ? ' (' + tunnel.exitError + ')' : ''))
-    else if (running) setMode('blocked', 'The American PC (' + name + ') is offline.')
-    else if (status && status.BackendState === 'NeedsLogin' && config.applyError) setMode('blocked', 'Could not sign in to Tailscale (' + config.applyError + '). A manager has to check the Tailscale key in the CRM.')
-    else if (status && status.BackendState === 'NeedsLogin') setMode('blocked', 'Tailscale signed this PC out. A manager can press "Sign in to Tailscale again" for this PC in the CRM.')
-    else setMode('blocked', 'Not connected yet.')
+    if (running && !want) settle('blocked', 'No American PC is chosen yet. A manager has to choose one in the CRM (Synapse Labs Browser page).')
+    else if (onWanted && status.ExitNodeStatus.Online) settle('connected', 'Connected through the American PC (' + name + ').')
+    else if (running && status.ExitNodeStatus && !onWanted) settle('connecting', 'Moving to the American PC ' + name + '...')
+    else if (running && !status.ExitNodeStatus) settle('blocked', 'The American PC (' + name + ') is not working as an exit node. Check it is online and approved as an exit node in Tailscale.' + (tunnel.exitError ? ' (' + tunnel.exitError + ')' : ''))
+    else if (running) settle('blocked', 'The American PC (' + name + ') is offline.', true)
+    else if (status && status.BackendState === 'NeedsLogin' && config.applyError) settle('blocked', 'Could not sign in to Tailscale (' + config.applyError + '). A manager has to check the Tailscale key in the CRM.')
+    else if (status && status.BackendState === 'NeedsLogin') settle('blocked', 'Tailscale signed this PC out. A manager can press "Sign in to Tailscale again" for this PC in the CRM.')
+    else settle('blocked', 'Not connected yet.', !status && Boolean(tunnel.child))
   }
 
   // Applies the settings saved from the CRM. Called at start, when the CRM sends new settings and on

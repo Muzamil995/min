@@ -2,13 +2,13 @@
   "name": "synapse-labs-browser",
   "productName": "Synapse Labs Browser",
   "author": "Synapse Labs",
-  "version": "1.37.3",
+  "version": "1.37.4",
   "description": "Synapse Labs Browser",
   "electronVersion": "45.3.2",
   "main": "main.build.js",
   "synapseCrm": {
     "urls": [
-      "https://portal.dnacreativehub.com"
+      "https://crm.dnacreativehub.com"
     ]
   },
   "standard": {
